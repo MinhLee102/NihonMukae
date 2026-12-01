@@ -21,6 +21,12 @@ public class CardResponse {
     private String back;
     private String imageUrl;
     private Long wordId;
+    // word (từ điển), kanji, grammar hoặc custom (tự viết)
+    private String kind;
+    private String kanji;
+    private Long grammarId;
+    private CardContent.KanjiCard kanjiInfo;
+    private CardContent.GrammarCard grammarInfo;
     private ZonedDateTime createdAt;
     // Chỉ điền khi lấy danh sách card của deck. null nghĩa là chưa học lần nào
     private ZonedDateTime nextReviewAt;

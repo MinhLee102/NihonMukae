@@ -47,16 +47,18 @@ public class DictionaryController {
 
     // GET /dictionary/search?q=地域&page=0&size=20
     // Công khai, nhưng nếu request có JWT hợp lệ đính kèm (không bắt buộc) thì ghi lịch sử theo user đó.
+    // history=false: không ghi lịch sử (tìm từ để thêm thẻ flashcard).
     @GetMapping("/search")
     public ApiResponse<SearchResult> search(
             @RequestParam("q") String q,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) int size,
+            @RequestParam(value = "history", defaultValue = "true") boolean history,
             @AuthenticationPrincipal JwtUserPrincipal principal
     ) {
         Pageable pageable = pageable(page, size);
         SearchResult result = dictionaryService.search(q, pageable);
-        if (principal != null) {
+        if (principal != null && history) {
             dictionaryService.recordSearchHistory(principal.getId(), q, pageable, result);
         }
         return ApiResponse.success(result);
@@ -135,6 +137,18 @@ public class DictionaryController {
     ) {
         dictionaryService.deleteHistoryItem(principal.getId(), id);
         return ApiResponse.success(null, "Đã xoá");
+    }
+
+    // POST /dictionary/history/delete {"ids": [1, 2, 3]} : xoá các mục đã chọn
+    @PostMapping("/history/delete")
+    public ApiResponse<Integer> deleteHistoryItems(
+            @AuthenticationPrincipal JwtUserPrincipal principal,
+            @RequestBody HistoryIds req
+    ) {
+        return ApiResponse.success(dictionaryService.deleteHistoryItems(principal.getId(), req == null ? null : req.ids()));
+    }
+
+    public record HistoryIds(List<Long> ids) {
     }
 
     @DeleteMapping("/history")

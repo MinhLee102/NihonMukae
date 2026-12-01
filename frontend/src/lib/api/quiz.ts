@@ -1,12 +1,14 @@
 import { apiClient } from '@/lib/api/client';
 import type { ApiResponse } from '@/lib/api/dictionary';
 
-export type QuizKind = 'meaning' | 'reading' | 'cloze';
+export type QuizKind = 'meaning' | 'reading' | 'cloze' | 'kanji' | 'grammar';
 
 export const QUIZ_KINDS: { kind: QuizKind; label: string; hint: string }[] = [
   { kind: 'meaning', label: 'Chọn nghĩa', hint: 'Cho từ, chọn nghĩa đúng' },
   { kind: 'reading', label: 'Chọn cách đọc', hint: 'Cho Hán tự, chọn cách đọc hiragana' },
   { kind: 'cloze', label: 'Điền vào câu', hint: 'Câu ví dụ bị khuyết một từ, chọn từ đúng' },
+  { kind: 'kanji', label: 'Hán tự', hint: 'Thẻ Hán tự: cho chữ Hán, chọn âm Hán Việt và nghĩa' },
+  { kind: 'grammar', label: 'Ngữ pháp', hint: 'Thẻ ngữ pháp: chọn nghĩa của mẫu, hoặc chọn mẫu điền vào câu ví dụ' },
 ];
 
 /** One question with four options; `answer` is the index of the right option. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AddToFlashcardButton } from "@/components/flashcard/AddToFlashcardButton";
 import { fetchGrammarDetail, grammarLevels, type GrammarDetail } from "@/lib/api/grammar";
 
 /** Loads one pattern by id and shows it with GrammarDetailBody. */
@@ -33,7 +34,10 @@ export function GrammarDetailBody({ detail, onSearch }: { detail: GrammarDetail;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-neutral-900 md:text-4xl">{detail.pattern}</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="font-serif text-3xl font-bold tracking-tight text-neutral-900 md:text-4xl">{detail.pattern}</h1>
+          <AddToFlashcardButton grammarId={detail.id} />
+        </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {detail.reading && detail.reading !== detail.pattern.replace(/[〜～]/g, "") && (
             <span className="rounded-full bg-neutral-100 px-3 py-1 font-medium text-neutral-700">{detail.reading}</span>

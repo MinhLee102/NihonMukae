@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { StrokeOrder } from "@/components/dictionary/StrokeOrder";
+import { AddToFlashcardButton } from "@/components/flashcard/AddToFlashcardButton";
 import {
   getKanji,
   searchKanji,
@@ -80,7 +81,7 @@ export function KanjiPanel({ query, onSearchWord }: { query: string; onSearchWor
           <>
             <div className="flex items-start gap-6">
               <h1 className="font-serif text-7xl leading-none text-neutral-900">{detail.kanji}</h1>
-              <div className="flex flex-col gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   {detail.hanViet.map((h) => (
                     <span key={h} className="rounded-full bg-sky-50 px-3 py-1 text-sm font-bold uppercase text-sky-600">
@@ -110,6 +111,7 @@ export function KanjiPanel({ query, onSearchWord }: { query: string; onSearchWor
                   </p>
                 )}
               </div>
+              <AddToFlashcardButton kanji={detail.kanji} />
             </div>
 
             <div className="grid grid-cols-1 gap-4 border-t border-neutral-100 pt-4 text-sm md:grid-cols-2">

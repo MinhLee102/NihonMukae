@@ -27,6 +27,14 @@ export interface CardDto {
   back: string;
   imageUrl?: string;
   wordId?: number;
+  /** word (from the dictionary), kanji, grammar or custom (written by the user). */
+  kind?: CardKind;
+  kanji?: string | null;
+  grammarId?: number | null;
+  /** Kanji cards: what the study screen shows on each side. */
+  kanjiInfo?: KanjiCardInfo | null;
+  /** Grammar cards: what the study screen shows on each side. */
+  grammarInfo?: GrammarCardInfo | null;
   createdAt: string;
   /** Only set by the deck card list; null/undefined means not studied yet. */
   nextReviewAt?: string | null;
@@ -36,11 +44,38 @@ export interface CardDto {
   exampleVi?: string | null;
 }
 
+export type CardKind = 'word' | 'kanji' | 'grammar' | 'custom';
+
+/** Front: the kanji and example words. Back: Han Viet, On, Kun, meaning and the example words' readings. */
+export interface KanjiCardInfo {
+  kanji: string;
+  hanViet: string[];
+  onYomi: string[];
+  kunYomi: string[];
+  meaning: string;
+  words: { word: string; kana: string; meaning: string }[];
+}
+
+/** Front: the pattern and one example sentence. Back: meaning, how to attach it and the example's translation. */
+export interface GrammarCardInfo {
+  grammarId: number;
+  pattern: string;
+  levels: string;
+  meaning: string;
+  connection: string[];
+  exampleJa: string | null;
+  exampleVi: string | null;
+}
+
 export interface CardInput {
   front?: string;
   back?: string;
   imageUrl?: string;
   wordId?: number;
+  /** One kanji: makes a kanji card from the kanji dictionary. */
+  kanji?: string;
+  /** Makes a grammar card from that pattern. */
+  grammarId?: number;
 }
 
 export type ReviewRating = 'hard' | 'normal' | 'easy';
@@ -95,6 +130,27 @@ export const updateCard = async (id: string, input: CardInput): Promise<CardDto>
 
 export const deleteCard = async (id: string): Promise<void> => {
   await apiClient.delete(`/flashcard/cards/${id}`);
+};
+
+export interface ImportRow {
+  type: string;
+  front: string;
+  back: string;
+  ref: string;
+}
+
+export interface ImportResult {
+  added: number;
+  skipped: number;
+  problems: string[];
+}
+
+/** Most rows one import accepts (the server rebuilds kanji and grammar cards from the dictionary). */
+export const MAX_IMPORT = 500;
+
+export const importCards = async (deckId: string, rows: ImportRow[]): Promise<ImportResult> => {
+  const { data } = await apiClient.post<ApiResponse<ImportResult>>(`/flashcard/decks/${deckId}/import`, { rows });
+  return data.data;
 };
 
 export type StudyMode = 'due' | 'all';

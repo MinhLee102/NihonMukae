@@ -70,7 +70,7 @@ public final class GrammarMatcher {
     }
 
     /** Các phần cố định của một cách viết: bỏ chú thích trong ngoặc, ký hiệu V, N, +, rồi tách theo 〜 và dấu ba chấm. */
-    static List<String> pieces(String variant) {
+    public static List<String> pieces(String variant) {
         String s = Normalizer.normalize(variant, Normalizer.Form.NFKC)
                 .replaceAll("\\([^)]*\\)", "")
                 .replaceAll("[「」『』\\s]", "")

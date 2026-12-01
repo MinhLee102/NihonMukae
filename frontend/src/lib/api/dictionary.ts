@@ -80,10 +80,12 @@ export interface ApiResponse<T> {
 export const searchDictionary = async (
   q: string,
   page: number = 0,
-  size: number = 20
+  size: number = 20,
+  /** false: do not add this search to the user's history. */
+  history: boolean = true
 ): Promise<ApiResponse<SearchResultResponse>> => {
   const { data } = await apiClient.get<ApiResponse<SearchResultResponse>>('/dictionary/search', {
-    params: { q, page, size },
+    params: { q, page, size, history: history ? undefined : false },
   });
   return data;
 };
@@ -96,6 +98,15 @@ export const getSearchHistory = async (
     params: { page, size },
   });
   return data;
+};
+
+/** Deletes the chosen history items (at most 200 at once). */
+export const deleteHistoryItems = async (ids: number[]): Promise<void> => {
+  await apiClient.post('/dictionary/history/delete', { ids });
+};
+
+export const clearSearchHistory = async (): Promise<void> => {
+  await apiClient.delete('/dictionary/history');
 };
 
 // Lookup a word for inline popups (My Shelf, JLPT). Pass the kanji form and/or the

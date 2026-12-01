@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { AddToFlashcardButton } from "@/components/flashcard/AddToFlashcardButton";
 import {
   detectGrammar,
   fetchGrammarDetail,
@@ -101,6 +102,9 @@ export function SentenceGrammar({ text, start, end }: { text: string; start: num
                           <p className="text-neutral-500">{d.examples[0].vi}</p>
                         </div>
                       )}
+                      <div className="mt-2">
+                        <AddToFlashcardButton grammarId={p.id} variant="pill" />
+                      </div>
                     </>
                   )}
                 </div>

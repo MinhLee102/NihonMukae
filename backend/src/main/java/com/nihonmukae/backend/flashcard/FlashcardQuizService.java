@@ -1,6 +1,10 @@
 package com.nihonmukae.backend.flashcard;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nihonmukae.backend.dictionary.DictionaryRepository;
+import com.nihonmukae.backend.flashcard.dto.CardContent.GrammarCard;
+import com.nihonmukae.backend.flashcard.dto.CardContent.KanjiCard;
+import com.nihonmukae.backend.grammar.GrammarMatcher;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Entry;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Example;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Meaning;
@@ -34,13 +38,15 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 /**
- * Quiz 4 đáp án từ một bộ thẻ: chọn nghĩa, chọn cách đọc, điền từ vào câu ví dụ. Không đụng tới lịch ôn SM-2.
+ * Quiz 4 đáp án từ một bộ thẻ: chọn nghĩa, chọn cách đọc, điền từ vào câu ví dụ; thẻ Hán tự chọn Hán Việt và nghĩa;
+ * thẻ ngữ pháp chọn nghĩa của mẫu hoặc chọn mẫu điền vào câu ví dụ. Không đụng tới lịch ôn SM-2.
  * Câu hỏi sinh mới mỗi lần, máy khách tự chấm (đây là tự học) rồi gửi điểm lên để lưu lịch sử.
  */
 @Service
 public class FlashcardQuizService {
 
-    public static final List<String> KINDS = List.of("meaning", "reading", "cloze");
+    public static final List<String> KINDS = List.of("meaning", "reading", "cloze", "kanji", "grammar");
+    private static final Set<String> WORD_KINDS = Set.of("meaning", "reading", "cloze");
     static final int MAX_COUNT = 100;
     private static final int KEEP_ATTEMPTS = 200;
     private static final int POOL_SIZE = 300;
@@ -50,9 +56,11 @@ public class FlashcardQuizService {
     private final CardRepository cardRepository;
     private final DictionaryRepository dictionary;
     private final NamedParameterJdbcTemplate jdbc;
+    private final ObjectMapper mapper;
 
     public FlashcardQuizService(DeckRepository deckRepository, CardRepository cardRepository,
-                                DictionaryRepository dictionary, NamedParameterJdbcTemplate jdbc) {
+                                DictionaryRepository dictionary, NamedParameterJdbcTemplate jdbc, ObjectMapper mapper) {
+        this.mapper = mapper;
         this.deckRepository = deckRepository;
         this.cardRepository = cardRepository;
         this.dictionary = dictionary;
@@ -83,7 +91,37 @@ public class FlashcardQuizService {
         }
         int limit = count == null || count <= 0 ? MAX_COUNT : Math.min(count, MAX_COUNT);
 
-        List<Flashcard> cards = cardRepository.findByDeckIdOrderByCreatedAtAsc(deckId);
+        List<Flashcard> all = cardRepository.findByDeckIdOrderByCreatedAtAsc(deckId);
+        List<KanjiItem> kanjiItems = new ArrayList<>();
+        List<GrammarItem> grammarItems = new ArrayList<>();
+        List<Flashcard> cards = new ArrayList<>();
+        for (Flashcard c : all) {
+            String kind = FlashcardService.kindOf(c);
+            if (kind.equals("kanji") && c.getExtra() != null) {
+                KanjiItem k = kanjiItem(c.getId(), mapper.convertValue(c.getExtra(), KanjiCard.class));
+                if (k != null) {
+                    kanjiItems.add(k);
+                }
+            } else if (kind.equals("grammar") && c.getExtra() != null) {
+                grammarItems.add(grammarItem(c.getId(), mapper.convertValue(c.getExtra(), GrammarCard.class)));
+            } else if (!kind.equals("kanji") && !kind.equals("grammar")) {
+                cards.add(c);
+            }
+        }
+        Random random = ThreadLocalRandom.current();
+        List<QuizQuestion> extra = new ArrayList<>();
+        if (wanted.contains("kanji") && !kanjiItems.isEmpty()) {
+            extra.addAll(kanjiQuestions(kanjiItems, kanjiPool(), limit, random));
+        }
+        if (wanted.contains("grammar") && !grammarItems.isEmpty()) {
+            extra.addAll(grammarQuestions(grammarItems, grammarPool(), limit, random));
+        }
+        Set<String> wordKinds = new LinkedHashSet<>(wanted);
+        wordKinds.retainAll(WORD_KINDS);
+        if (wordKinds.isEmpty() || cards.isEmpty()) {
+            return mix(List.of(), extra, limit, random);
+        }
+
         Map<Long, Entry> entries = byId(dictionary.load(
                 cards.stream().map(Flashcard::getWordId).filter(Objects::nonNull).distinct().toList()));
         List<Item> items = new ArrayList<>();
@@ -110,7 +148,209 @@ public class FlashcardQuizService {
         List<Entry> kanjiPool = wanted.contains("reading")
                 ? dictionary.load(dictionary.idsSharingKanji(kanji, POOL_SIZE)) : List.of();
 
-        return build(items, wanted, limit, levelPool, kanjiPool, ThreadLocalRandom.current());
+        return mix(build(items, wordKinds, limit, levelPool, kanjiPool, random), extra, limit, random);
+    }
+
+    /** Trộn câu hỏi từ vựng với câu hỏi Hán tự, ngữ pháp rồi cắt còn limit câu. */
+    static List<QuizQuestion> mix(List<QuizQuestion> words, List<QuizQuestion> extra, int limit, Random random) {
+        List<QuizQuestion> out = new ArrayList<>(words);
+        out.addAll(extra);
+        Collections.shuffle(out, random);
+        return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
+    }
+
+    // ─── Thẻ Hán tự, ngữ pháp ───────────────────────────────────────────
+
+    /** answer: "THỰC · ăn" (Hán Việt đầu tiên và ý đầu của nghĩa). */
+    record KanjiItem(UUID cardId, String kanji, String answer, String readings) {
+    }
+
+    /** cloze null khi câu ví dụ không chứa nguyên văn phần chính của mẫu. */
+    record GrammarItem(UUID cardId, String pattern, String meaning, String key, Cloze cloze) {
+    }
+
+    static KanjiItem kanjiItem(UUID cardId, KanjiCard k) {
+        if (k == null || k.kanji() == null) {
+            return null;
+        }
+        String answer = kanjiAnswer(k.hanViet(), k.meaning());
+        if (answer == null) {
+            return null;
+        }
+        List<String> readings = new ArrayList<>();
+        if (k.onYomi() != null && !k.onYomi().isEmpty()) {
+            readings.add("On: " + String.join("、", k.onYomi()));
+        }
+        if (k.kunYomi() != null && !k.kunYomi().isEmpty()) {
+            readings.add("Kun: " + String.join("、", k.kunYomi()));
+        }
+        return new KanjiItem(cardId, k.kanji(), answer, String.join(" / ", readings));
+    }
+
+    static String kanjiAnswer(List<String> hanViet, String meaning) {
+        String hv = hanViet == null || hanViet.isEmpty() ? null : hanViet.get(0).toUpperCase(Locale.ROOT);
+        String m = meaning == null ? "" : clean(meaning).split("[,;，、]")[0].trim();
+        if (hv == null && m.isEmpty()) {
+            return null;
+        }
+        return hv == null ? m : m.isEmpty() ? hv : hv + " · " + m;
+    }
+
+    static GrammarItem grammarItem(UUID cardId, GrammarCard g) {
+        String key = grammarKey(g.pattern());
+        Cloze cloze = null;
+        if (key != null && g.exampleJa() != null && g.exampleVi() != null) {
+            int at = g.exampleJa().indexOf(key);
+            if (at >= 0) {
+                cloze = new Cloze(g.exampleJa().substring(0, at) + BLANK + g.exampleJa().substring(at + key.length()),
+                        key, g.exampleVi());
+            }
+        }
+        return new GrammarItem(cardId, g.pattern(), clean(g.meaning()), key, cloze);
+    }
+
+    /** Phần dài nhất của mẫu (〜ば〜ほど thì ほど), dùng để đục lỗ câu ví dụ và làm đáp án. */
+    static String grammarKey(String pattern) {
+        if (pattern == null) {
+            return null;
+        }
+        return GrammarMatcher.pieces(pattern.split("[/／]")[0]).stream()
+                .max(java.util.Comparator.comparingInt(String::length)).filter(k -> k.length() >= 2).orElse(null);
+    }
+
+    static List<QuizQuestion> kanjiQuestions(List<KanjiItem> items, List<String[]> pool, int limit, Random random) {
+        List<QuizQuestion> out = new ArrayList<>();
+        List<String> deck = items.stream().map(KanjiItem::answer).toList();
+        List<KanjiItem> order = new ArrayList<>(items);
+        Collections.shuffle(order, random);
+        for (KanjiItem k : order) {
+            if (out.size() >= limit) {
+                break;
+            }
+            Set<String> poolOthers = new HashSet<>();
+            for (String[] row : pool) {
+                if (!row[0].equals(k.kanji())) {
+                    poolOthers.add(row[1]);
+                }
+            }
+            List<String> wrong = pick(List.of(deck, new ArrayList<>(poolOthers)), 3,
+                    a -> !a.equals(k.answer()) && !hanVietOf(a).equals(hanVietOf(k.answer())), random);
+            if (wrong.size() == 3) {
+                out.add(options(k.cardId(), "kanji", k.kanji(), k.answer(), wrong, k.kanji(), k.readings(),
+                        k.answer(), null, random));
+            }
+        }
+        return out;
+    }
+
+    private static String hanVietOf(String answer) {
+        return answer.split(" · ")[0];
+    }
+
+    /** pool: {pattern, meaning} của các mẫu ngữ pháp khác. Câu đục lỗ khi có, không thì hỏi nghĩa (xen kẽ ngẫu nhiên). */
+    static List<QuizQuestion> grammarQuestions(List<GrammarItem> items, List<String[]> pool, int limit, Random random) {
+        List<QuizQuestion> out = new ArrayList<>();
+        List<GrammarItem> order = new ArrayList<>(items);
+        Collections.shuffle(order, random);
+        for (GrammarItem g : order) {
+            if (out.size() >= limit) {
+                break;
+            }
+            boolean asCloze = g.cloze() != null && random.nextBoolean();
+            QuizQuestion q = asCloze ? grammarCloze(g, items, pool, random) : null;
+            if (q == null) {
+                q = grammarMeaning(g, items, pool, random);
+            }
+            if (q == null && !asCloze && g.cloze() != null) {
+                q = grammarCloze(g, items, pool, random);
+            }
+            if (q != null) {
+                out.add(q);
+            }
+        }
+        return out;
+    }
+
+    private static QuizQuestion grammarMeaning(GrammarItem g, List<GrammarItem> deck, List<String[]> pool, Random random) {
+        List<String> fromDeck = new ArrayList<>();
+        for (GrammarItem d : deck) {
+            if (!d.cardId().equals(g.cardId())) {
+                fromDeck.add(d.meaning());
+            }
+        }
+        List<String> fromPool = new ArrayList<>();
+        for (String[] row : pool) {
+            if (!grammarSame(row[0], g.pattern())) {
+                fromPool.add(clean(row[1]));
+            }
+        }
+        List<String> wrong = pick(List.of(fromDeck, fromPool), 3, m -> !overlaps(m, g.meaning()), random);
+        return wrong.size() < 3 ? null
+                : options(g.cardId(), "grammar", g.pattern(), g.meaning(), wrong, g.pattern(), null, g.meaning(), null, random);
+    }
+
+    private static QuizQuestion grammarCloze(GrammarItem g, List<GrammarItem> deck, List<String[]> pool, Random random) {
+        Cloze c = g.cloze();
+        List<String> fromDeck = new ArrayList<>();
+        for (GrammarItem d : deck) {
+            if (!d.cardId().equals(g.cardId()) && d.key() != null && !overlaps(d.meaning(), g.meaning())) {
+                fromDeck.add(d.key());
+            }
+        }
+        List<String> fromPool = new ArrayList<>();
+        for (String[] row : pool) {
+            String key = grammarKey(row[0]);
+            if (key != null && !grammarSame(row[0], g.pattern()) && !overlaps(clean(row[1]), g.meaning())) {
+                fromPool.add(key);
+            }
+        }
+        List<String> wrong = pick(List.of(fromDeck, fromPool), 3,
+                k -> !k.equals(c.answer()) && !c.sentence().contains(k), random);
+        return wrong.size() < 3 ? null
+                : options(g.cardId(), "grammar", c.sentence(), c.answer(), wrong, g.pattern(), null, g.meaning(),
+                c.translation(), random);
+    }
+
+    private static boolean grammarSame(String a, String b) {
+        return a.replaceAll("[〜～~\\s]", "").equals(b.replaceAll("[〜～~\\s]", ""));
+    }
+
+    private static QuizQuestion options(UUID cardId, String kind, String prompt, String right, List<String> wrong,
+                                        String word, String reading, String meaning, String translation, Random random) {
+        List<String> opts = new ArrayList<>(wrong);
+        opts.add(right);
+        Collections.shuffle(opts, random);
+        return new QuizQuestion(cardId, kind, prompt, opts, opts.indexOf(right), word, reading, meaning, translation);
+    }
+
+    /** Chữ Hán thường dùng ngẫu nhiên làm đáp án nhiễu: {kanji, "HÁN VIỆT · nghĩa"}. */
+    private List<String[]> kanjiPool() {
+        List<String[]> out = new ArrayList<>();
+        jdbc.query("""
+                SELECT kanji, han_viet, meaning FROM dict_kanji
+                WHERE frequency IS NOT NULL AND cardinality(han_viet) > 0 AND meaning IS NOT NULL
+                ORDER BY random() LIMIT :limit
+                """, new MapSqlParameterSource("limit", POOL_SIZE), rs -> {
+            java.sql.Array arr = rs.getArray("han_viet");
+            List<String> hv = arr == null ? List.of() : Arrays.stream((Object[]) arr.getArray()).map(String::valueOf).toList();
+            String answer = kanjiAnswer(hv, rs.getString("meaning"));
+            if (answer != null) {
+                out.add(new String[]{rs.getString("kanji"), answer});
+            }
+        });
+        return out;
+    }
+
+    /** Mẫu ngữ pháp ngẫu nhiên (đã có nội dung) làm đáp án nhiễu: {pattern, meaning}. */
+    private List<String[]> grammarPool() {
+        List<String[]> out = new ArrayList<>();
+        jdbc.query("""
+                SELECT pattern, meaning FROM grammar_points WHERE meaning IS NOT NULL AND NOT invalid
+                ORDER BY random() LIMIT :limit
+                """, new MapSqlParameterSource("limit", POOL_SIZE), rs -> {
+            out.add(new String[]{rs.getString("pattern"), rs.getString("meaning")});
+        });
+        return out;
     }
 
     /** Phần không chạm database, để test được. */

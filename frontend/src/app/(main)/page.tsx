@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Clock, BookOpen, Volume2, CheckCircle2, Pencil } from "lucide-react";
+import { BookOpen, Volume2, CheckCircle2, Pencil } from "lucide-react";
 import { QuoteBanner } from "../../components/QuoteBanner";
 import { SearchBar, type SearchMode } from "../../components/SearchBar";
 import { KanjiPanel } from "@/components/dictionary/KanjiPanel";
 import { GrammarPanel } from "@/components/grammar/GrammarPanel";
-import { RecentWordCard, type RecentWord } from "../../components/RecentWordCard";
+import { type RecentWord } from "../../components/RecentWordCard";
+import { SearchHistory } from "@/components/dictionary/SearchHistory";
 import { AddToFlashcardButton } from "@/components/flashcard/AddToFlashcardButton";
 import { ContributeDialog } from "@/components/dictionary/ContributeDialog";
 import { useAuthStore } from "@/store/authStore";
@@ -37,6 +38,8 @@ export default function DictionaryPage() {
 
   const [recentWords, setRecentWords] = useState<RecentWord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  // Opening a history item: the word to select once its search results arrive
+  const [pendingWordId, setPendingWordId] = useState<number | null>(null);
 
   // Debounce query input 300ms
   useEffect(() => {
@@ -59,6 +62,7 @@ export default function DictionaryPage() {
             const word = item.kanji || item.kana!;
             return {
               id: item.id.toString(),
+              wordId: item.wordId,
               avatarChar: word.charAt(0),
               word,
               reading: item.kana!,
@@ -95,7 +99,9 @@ export default function DictionaryPage() {
         if (!isMounted) return;
         const words = res.data?.results?.content || [];
         setSearchResults(words);
-        setSelectedWord(words[0] || null); // Mặc định từ đầu tiên là từ chính
+        // Mặc định từ đầu tiên là từ chính; mở từ lịch sử thì chọn đúng từ đã tra lần đó
+        setSelectedWord((pendingWordId !== null && words.find((w) => w.id === pendingWordId)) || words[0] || null);
+        setPendingWordId(null);
         setMatchType(res.data?.matchType || "none");
         if (accessToken) loadHistory();
       })
@@ -113,6 +119,8 @@ export default function DictionaryPage() {
     return () => {
       isMounted = false;
     };
+    // pendingWordId is read once when the results arrive; it must not start a new search
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery, accessToken, loadHistory, mode]);
 
   const handleSpeak = (text: string) => {
@@ -362,24 +370,16 @@ export default function DictionaryPage() {
         </section>
       ) : (
         /* Lịch sử tra cứu gần đây */
-        <section>
-          <div className="mb-3 flex items-center gap-2 text-sm text-neutral-500">
-            <Clock size={14} strokeWidth={1.75} />
-            Đã tra gần đây
-          </div>
-
-          {loadingHistory ? (
-            <div className="py-2 text-xs text-neutral-400">Đang tải lịch sử...</div>
-          ) : recentWords.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3">
-              {recentWords.map((word) => (
-                <RecentWordCard key={word.id} word={word} />
-              ))}
-            </div>
-          ) : (
-            <div className="py-2 text-xs text-neutral-400">Chưa có lịch sử tra cứu gần đây.</div>
-          )}
-        </section>
+        <SearchHistory
+          items={recentWords}
+          loading={loadingHistory}
+          onOpen={(item) => {
+            setMode("vocab");
+            setPendingWordId(item.wordId);
+            setQuery(item.word);
+          }}
+          onChanged={() => void loadHistory()}
+        />
       )}
       {contributing && selectedWord && (
         <ContributeDialog word={selectedWord} onClose={() => setContributing(false)} />

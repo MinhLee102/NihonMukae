@@ -447,13 +447,22 @@ function AgentTools({ level, onSaved }: { level: number; onSaved: () => void }) 
   );
 }
 
-/** Same pattern at several levels: merge into one (shown at every level) or keep apart when the meanings differ. */
+/**
+ * Same pattern at several levels: merge into one (shown at every level) or keep apart when the meanings differ.
+ * Only the ticked rows are merged, so a group with two meanings (〜ために: purpose, cause) can merge the rows with the
+ * same meaning first and then keep the rest apart.
+ */
 function DuplicatesSection({ version, onChanged }: { version: number; onChanged: () => void }) {
   const [groups, setGroups] = useState<GrammarDuplicateRow[][] | null>(null);
   const [keep, setKeep] = useState<Record<number, number>>({});
+  // Rows left out of the merge, per group (every row is ticked by default)
+  const [left, setLeft] = useState<Record<number, number[]>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Groups change after a merge, so earlier choices no longer apply
+    setKeep({});
+    setLeft({});
     fetchGrammarDuplicates()
       .then(setGroups)
       .catch((e) => setError(getApiErrorMessage(e, "Không tải được danh sách trùng.")));
@@ -476,9 +485,10 @@ function DuplicatesSection({ version, onChanged }: { version: number; onChanged:
   return (
     <Card title={`Trùng giữa các cấp (${groups.length} nhóm)`}>
       <p className="mt-1 text-sm text-neutral-500">
-        Cùng tên hoặc cùng cách đọc ở nhiều cấp. Cùng nghĩa thì <b>Gộp</b>: giữ một bản nội dung, cấp chính là cấp thấp
-        nhất và mẫu vẫn hiện ở các cấp kia. Khác nghĩa (ví dụ 〜ように ở N4 và N3) thì <b>Giữ riêng</b>: prompt sẽ dặn AI
-        chỉ viết nghĩa của từng cấp.
+        Cùng tên hoặc cùng cách đọc ở nhiều cấp. Cùng nghĩa thì <b>Gộp</b>: giữ một bản nội dung (nút tròn), cấp chính là
+        cấp thấp nhất và mẫu vẫn hiện ở các cấp kia. Khác nghĩa (ví dụ 〜ように ở N4 và N3) thì <b>Giữ riêng</b>: prompt sẽ
+        dặn AI chỉ viết nghĩa của từng cấp. Nhóm có cả hai trường hợp (〜ために: mục đích và nguyên nhân): bỏ tick các
+        mẫu khác nghĩa, bấm Gộp, rồi bấm Giữ riêng cho phần còn lại.
       </p>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       <ul className="mt-3 space-y-3">
@@ -486,15 +496,40 @@ function DuplicatesSection({ version, onChanged }: { version: number; onChanged:
           const groupKey = g[0].id;
           // Mặc định giữ mẫu đã có nội dung, nếu không thì mẫu ở cấp thấp nhất (đứng đầu nhóm)
           const chosen = keep[groupKey] ?? (g.find((r) => r.meaning)?.id ?? g[0].id);
+          const out = left[groupKey] ?? [];
+          // The kept row is always part of the merge
+          const merging = g.filter((r) => r.id === chosen || !out.includes(r.id));
+          const toggle = (id: number) =>
+            setLeft((cur) => {
+              const list = cur[groupKey] ?? [];
+              return { ...cur, [groupKey]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] };
+            });
           return (
             <li key={groupKey} className="rounded-xl border border-black/5 p-3">
               {g.map((r) => (
-                <label key={r.id} className="flex items-start gap-2 py-1 text-sm">
+                <div
+                  key={r.id}
+                  className={`flex items-start gap-2 py-1 text-sm ${merging.some((m) => m.id === r.id) ? "" : "opacity-50"}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={merging.some((m) => m.id === r.id)}
+                    disabled={r.id === chosen}
+                    onChange={() => toggle(r.id)}
+                    title={r.id === chosen ? "Mẫu giữ lại luôn nằm trong phần gộp" : "Đưa vào phần gộp"}
+                    aria-label={`Đưa N${r.level} ${r.pattern} vào phần gộp`}
+                    className="mt-1"
+                  />
                   <input
                     type="radio"
                     name={`keep-${groupKey}`}
                     checked={chosen === r.id}
-                    onChange={() => setKeep((k) => ({ ...k, [groupKey]: r.id }))}
+                    onChange={() => {
+                      setKeep((k) => ({ ...k, [groupKey]: r.id }));
+                      setLeft((cur) => ({ ...cur, [groupKey]: (cur[groupKey] ?? []).filter((x) => x !== r.id) }));
+                    }}
+                    title="Giữ nội dung của mẫu này"
+                    aria-label={`Giữ nội dung của N${r.level} ${r.pattern}`}
                     className="mt-1"
                   />
                   <span className="w-8 shrink-0 font-semibold text-neutral-900">N{r.level}</span>
@@ -503,7 +538,7 @@ function DuplicatesSection({ version, onChanged }: { version: number; onChanged:
                     {r.reading && <span className="ml-2 text-xs text-neutral-400">{r.reading}</span>}
                     <span className="block truncate text-xs text-neutral-500">{r.meaning ?? "Chưa có nội dung"}</span>
                   </span>
-                </label>
+                </div>
               ))}
               <div className="mt-2 flex flex-wrap justify-end gap-2">
                 <button
@@ -515,14 +550,16 @@ function DuplicatesSection({ version, onChanged }: { version: number; onChanged:
                 </button>
                 <button
                   type="button"
+                  disabled={merging.length < 2}
                   onClick={() => {
-                    if (window.confirm("Gộp thành một mẫu? Các mẫu không được chọn sẽ bị xoá (nội dung của mẫu được chọn được giữ).")) {
-                      void act(() => mergeGrammar(chosen, g.map((r) => r.id).filter((id) => id !== chosen)));
+                    const names = merging.map((r) => `N${r.level} ${r.pattern}`).join(", ");
+                    if (window.confirm(`Gộp ${merging.length} mẫu (${names}) thành một? Chỉ giữ nội dung của mẫu có nút tròn được chọn, các mẫu kia bị xoá.`)) {
+                      void act(() => mergeGrammar(chosen, merging.map((r) => r.id).filter((id) => id !== chosen)));
                     }
                   }}
-                  className="rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white"
+                  className="rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white disabled:opacity-40"
                 >
-                  Gộp (giữ mẫu đã chọn)
+                  {merging.length === g.length ? "Gộp cả nhóm" : `Gộp ${merging.length} mẫu đã tick`}
                 </button>
               </div>
             </li>

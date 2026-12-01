@@ -11,6 +11,7 @@ import java.time.ZonedDateTime;
 @Service
 public class SrsService {
 
+    public static final int GRADE_AGAIN = 0;
     public static final int GRADE_HARD = 2;
     public static final int GRADE_NORMAL = 3;
     public static final int GRADE_EASY = 5;
@@ -50,10 +51,11 @@ public class SrsService {
 
     public static int gradeFromRating(String rating) {
         return switch (rating == null ? "" : rating.toLowerCase()) {
+            case "again" -> GRADE_AGAIN;
             case "hard" -> GRADE_HARD;
             case "normal" -> GRADE_NORMAL;
             case "easy" -> GRADE_EASY;
-            default -> throw new IllegalArgumentException("Rating phải là hard, normal hoặc easy");
+            default -> throw new IllegalArgumentException("Rating phải là again, hard, normal hoặc easy");
         };
     }
 }

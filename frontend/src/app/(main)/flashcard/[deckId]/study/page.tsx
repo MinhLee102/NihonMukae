@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, Plus, RotateCcw } from "lucide-react";
@@ -21,15 +21,18 @@ import {
 } from "@/lib/api/flashcard";
 
 const RATINGS: { rating: ReviewRating; label: string; className: string }[] = [
-  { rating: "hard", label: "Khó", className: "border-red-200 bg-red-50 text-red-600 hover:bg-red-100" },
+  { rating: "again", label: "Không nhớ", className: "border-red-300 bg-red-100 text-red-700 hover:bg-red-200" },
+  { rating: "hard", label: "Mang máng", className: "border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100" },
   { rating: "normal", label: "Bình thường", className: "border-yellow-200 bg-yellow-50 text-amber-600 hover:bg-yellow-100" },
-  { rating: "easy", label: "Dễ", className: "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100" },
+  { rating: "easy", label: "Nhớ rõ", className: "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100" },
 ];
 
 const SIZE_PRESETS = [15, 30];
 const SETTINGS_KEY = "flashcard:study-settings";
 // With more cards than this the dots would not fit on one line, so a bar is shown instead
 const MAX_DOTS = 30;
+// A card rated "Không nhớ" comes back after this many other cards in the same round (or at the end)
+const RELEARN_GAP = 3;
 
 type Phase = "setup" | "study" | "done";
 interface Settings {
@@ -212,8 +215,13 @@ function StudySession() {
   const [phase, setPhase] = useState<Phase>("setup");
   const [settings, setSettings] = useState<Settings>({ mode: "due", size: 30 });
   const [custom, setCustom] = useState("");
+  // The round's cards, each once (for the summary and "Ôn lại lượt này")
   const [cards, setCards] = useState<CardDto[]>([]);
+  // What is shown, in order: the round's cards plus a repeat each time a card is rated "Không nhớ"
+  const [queue, setQueue] = useState<CardDto[]>([]);
   const [index, setIndex] = useState(0);
+  // Cards already rated in this round: only the first rating goes to the review schedule
+  const rated = useRef<Set<string>>(new Set());
   // Changes for every card shown, so the card element is replaced instead of turning back over:
   // turning back would show the next card's back for a moment
   const [round, setRound] = useState(0);
@@ -255,6 +263,8 @@ function StudySession() {
 
   const begin = (list: CardDto[]) => {
     setCards(list);
+    setQueue(list);
+    rated.current = new Set();
     setIndex(0);
     setFlipped(false);
     setRound((r) => r + 1);
@@ -282,10 +292,21 @@ function StudySession() {
     if (submitting) return;
     try {
       setSubmitting(true);
-      await reviewCard(cards[index].id, rating);
+      const card = queue[index];
+      if (!rated.current.has(card.id)) {
+        await reviewCard(card.id, rating);
+        rated.current.add(card.id);
+      }
+      let next = queue;
+      if (rating === "again") {
+        // Study it again a little later in this round, until it is rated anything but "Không nhớ"
+        next = [...queue];
+        next.splice(Math.min(index + 1 + RELEARN_GAP, next.length), 0, card);
+        setQueue(next);
+      }
       setFlipped(false);
       setRound((r) => r + 1);
-      if (index + 1 >= cards.length) {
+      if (index + 1 >= next.length) {
         setPhase("done");
       } else {
         setIndex((i) => i + 1);
@@ -307,7 +328,8 @@ function StudySession() {
     }
   };
 
-  const current = phase === "study" ? cards[index] : undefined;
+  const current = phase === "study" ? queue[index] : undefined;
+  const repeats = queue.length - cards.length;
 
   return (
     <div className="mx-auto flex max-w-[720px] flex-col items-stretch pt-4 sm:pt-12">
@@ -342,7 +364,7 @@ function StudySession() {
             {(
               [
                 ["due", "Thẻ đến hạn", `${deck.dueCount} thẻ cần ôn theo lịch nhắc`],
-                ["all", "Cả bộ thẻ", `${deck.cardCount} thẻ, ôn thêm không đổi lịch nhắc (trừ khi bấm Khó)`],
+                ["all", "Cả bộ thẻ", `${deck.cardCount} thẻ, ôn thêm không đổi lịch nhắc (trừ khi bấm Không nhớ hoặc Mang máng)`],
               ] as const
             ).map(([mode, label, hint]) => (
               <button
@@ -390,7 +412,8 @@ function StudySession() {
             />
           </div>
           <p className="mt-3 text-xs leading-5 text-neutral-400">
-            Thẻ được chọn ngẫu nhiên, ưu tiên những thẻ bạn hay bấm Khó hoặc Bình thường.
+            Thẻ được chọn ngẫu nhiên, ưu tiên những thẻ lần trước bạn bấm Không nhớ, Mang máng hoặc Bình thường. Thẻ
+            bấm Không nhớ sẽ quay lại sau vài thẻ trong lượt này, đến khi bạn bấm mức khác.
           </p>
 
           <button
@@ -407,7 +430,11 @@ function StudySession() {
       {phase === "done" && (
         <div className="rounded-3xl bg-white p-8 text-center shadow-sm">
           <p className="text-lg font-medium text-neutral-900">{cards.length > 0 ? "Hoàn thành!" : "Không có thẻ nào"}</p>
-          {cards.length > 0 && <p className="mt-1 text-sm text-neutral-500">Bạn đã ôn xong {cards.length} thẻ.</p>}
+          {cards.length > 0 && (
+            <p className="mt-1 text-sm text-neutral-500">
+              Bạn đã ôn xong {cards.length} thẻ{repeats > 0 && `, học lại ${repeats} lượt thẻ không nhớ`}.
+            </p>
+          )}
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             {cards.length > 0 && (
               <button
@@ -472,7 +499,7 @@ function StudySession() {
             </div>
           </div>
 
-          <div className={`mt-6 grid grid-cols-3 gap-3 ${flipped ? "" : "invisible"}`}>
+          <div className={`mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 ${flipped ? "" : "invisible"}`}>
             {RATINGS.map((r) => (
               <button
                 key={r.rating}
@@ -487,20 +514,21 @@ function StudySession() {
           </div>
 
           <p className="mt-6 text-center text-xs text-neutral-500">
-            {index + 1} / {cards.length}
+            {index + 1} / {queue.length}
+            {repeats > 0 && <span className="ml-2 text-red-500">({repeats} lượt học lại)</span>}
           </p>
-          {cards.length <= MAX_DOTS ? (
+          {queue.length <= MAX_DOTS ? (
             <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-              {cards.map((c, i) => (
+              {queue.map((c, i) => (
                 <span
-                  key={c.id}
+                  key={i}
                   className={`h-1.5 rounded-full ${i === index ? "w-5 bg-neutral-900" : "w-1.5 bg-neutral-300"}`}
                 />
               ))}
             </div>
           ) : (
             <div className="mx-auto mt-2 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-neutral-200">
-              <div className="h-full bg-neutral-900" style={{ width: `${((index + 1) / cards.length) * 100}%` }} />
+              <div className="h-full bg-neutral-900" style={{ width: `${((index + 1) / queue.length) * 100}%` }} />
             </div>
           )}
         </>

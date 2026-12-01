@@ -33,6 +33,7 @@ Một mẫu có thể thuộc nhiều cấp (ví dụ 〜終わる ở N4 và N3
 
 - **Gộp** khi cùng nghĩa: giữ mẫu được chọn (mặc định mẫu đã có nội dung), cấp chính là cấp thấp nhất trong nhóm, các cấp còn lại lưu ở `extra_levels` để trang học hiện mẫu ở cả các cấp đó. Các mẫu kia bị xoá.
 - **Khác nghĩa, giữ riêng** (ví dụ 〜ように: N4 là "để mà", N3 là "như là"): không gợi ý gộp nữa, và prompt viết nội dung của từng mẫu dặn AI chỉ viết nghĩa thuộc cấp đó.
+- Nhóm lẫn cả hai (〜ために: mục đích ở N5, N4, N3 và nguyên nhân ở N3): mỗi dòng có ô tick, chỉ các dòng được tick mới bị gộp. Bỏ tick mẫu khác nghĩa, bấm **Gộp**, rồi bấm **Khác nghĩa, giữ riêng** cho các mẫu còn lại trong nhóm.
 
 Khi lưu danh sách ở Bước 1, mẫu trùng tên với cấp khác vẫn được thêm và được báo lại, để admin quyết định ở mục này.
 

@@ -394,7 +394,7 @@ public class FlashcardService {
     }
 
     /**
-     * Nhóm ưu tiên khi chọn thẻ ôn (nhỏ hơn đứng trước): 0 lần gần nhất bấm Khó, 1 Bình thường, 2 chưa học,
+     * Nhóm ưu tiên khi chọn thẻ ôn (nhỏ hơn đứng trước): 0 lần gần nhất bấm Không nhớ hoặc Mang máng (Khó), 1 Bình thường, 2 chưa học,
      * 3 Dễ. Thẻ ôn trước khi có cột last_rating thì đoán từ SM-2: chuỗi nhớ vừa bị reset là Khó, hệ số dễ
      * dưới mức ban đầu là Bình thường.
      */
@@ -410,7 +410,7 @@ public class FlashcardService {
             return review.getEaseFactor() != null && review.getEaseFactor() < 2.5f ? 1 : 3;
         }
         return switch (last) {
-            case "hard" -> 0;
+            case "again", "hard" -> 0;
             case "normal" -> 1;
             default -> 3;
         };

@@ -34,8 +34,9 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
       <ul>
         <li>Tạo một bộ thẻ, rồi thêm thẻ bằng tay hoặc từ kết quả tra từ.</li>
         <li>
-          Khi học, sau mỗi thẻ hãy chọn <b>Khó</b>, <b>Vừa</b> hoặc <b>Dễ</b>. Hệ thống dùng thuật toán lặp lại ngắt quãng (SM-2) để
-          hẹn lại thẻ: nhớ tốt thì lâu mới gặp lại, quên thì gặp lại ngay hôm sau.
+          Khi học, sau mỗi thẻ hãy chọn <b>Không nhớ</b>, <b>Mang máng</b>, <b>Bình thường</b> hoặc <b>Nhớ rõ</b>. Hệ thống dùng
+          thuật toán lặp lại ngắt quãng (SM-2) để hẹn lại thẻ: nhớ tốt thì lâu mới gặp lại, quên thì gặp lại ngay hôm sau. Thẻ
+          bấm Không nhớ còn quay lại ngay trong lượt đang học.
         </li>
         <li>Mỗi ngày chỉ cần học các thẻ đến hạn. Học đều đặn sẽ giữ chuỗi ngày học liên tiếp.</li>
       </ul>

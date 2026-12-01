@@ -65,6 +65,7 @@ class SrsServiceTest {
 
     @Test
     void ratingMapsToGrade() {
+        assertEquals(0, SrsService.gradeFromRating("again"));
         assertEquals(2, SrsService.gradeFromRating("hard"));
         assertEquals(3, SrsService.gradeFromRating("normal"));
         assertEquals(5, SrsService.gradeFromRating("easy"));

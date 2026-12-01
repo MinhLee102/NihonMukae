@@ -78,7 +78,8 @@ export interface CardInput {
   grammarId?: number;
 }
 
-export type ReviewRating = 'hard' | 'normal' | 'easy';
+/** again: Không nhớ, hard: Mang máng, normal: Bình thường, easy: Nhớ rõ. */
+export type ReviewRating = 'again' | 'hard' | 'normal' | 'easy';
 
 export interface ReviewResultDto {
   intervalDays: number;

@@ -20,11 +20,22 @@ import {
 
 const SIZE_PRESETS = [10, 20, 30];
 const SETTINGS_KEY = "flashcard:quiz-settings";
-const KIND_TITLE: Record<QuizKind, string> = {
-  meaning: "Chọn nghĩa đúng",
-  reading: "Chọn cách đọc đúng",
-  cloze: "Chọn từ điền vào chỗ trống",
-};
+const BLANK = "（　　）";
+
+function kindTitle(kind: QuizKind, prompt: string) {
+  switch (kind) {
+    case "meaning":
+      return "Chọn nghĩa đúng";
+    case "reading":
+      return "Chọn cách đọc đúng";
+    case "cloze":
+      return "Chọn từ điền vào chỗ trống";
+    case "kanji":
+      return "Chọn âm Hán Việt và nghĩa";
+    default:
+      return prompt.includes(BLANK) ? "Chọn mẫu điền vào chỗ trống" : "Chọn nghĩa của mẫu ngữ pháp";
+  }
+}
 
 type Phase = "setup" | "play" | "done";
 interface Settings {
@@ -53,7 +64,7 @@ function formatDate(iso: string) {
 }
 
 function promptSize(kind: QuizKind, text: string) {
-  if (kind === "cloze") return text.length > 40 ? "text-lg sm:text-xl" : "text-xl sm:text-2xl";
+  if (kind === "cloze" || text.includes(BLANK)) return text.length > 40 ? "text-lg sm:text-xl" : "text-xl sm:text-2xl";
   if (text.length <= 4) return "text-5xl sm:text-6xl";
   if (text.length <= 10) return "text-4xl sm:text-5xl";
   return "text-2xl sm:text-3xl";
@@ -285,7 +296,7 @@ function Quiz() {
       {q && (
         <div className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
           <div className="flex items-center justify-between text-xs text-neutral-400">
-            <span className="uppercase tracking-widest">{KIND_TITLE[q.kind]}</span>
+            <span className="uppercase tracking-widest">{kindTitle(q.kind, q.prompt)}</span>
             <span className="tabular-nums">
               {index + 1} / {questions.length}
             </span>

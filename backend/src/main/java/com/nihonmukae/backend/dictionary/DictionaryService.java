@@ -174,6 +174,18 @@ public class DictionaryService {
         }
     }
 
+    /** Xoá các mục đã chọn (tối đa 200 một lần). Trả về số mục đã xoá. */
+    @Transactional
+    public int deleteHistoryItems(UUID userId, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        if (ids.size() > 200) {
+            throw new IllegalArgumentException("Mỗi lần xoá tối đa 200 mục");
+        }
+        return searchHistoryRepository.deleteSome(userId, ids);
+    }
+
     @Transactional
     public void clearHistory(UUID userId) {
         searchHistoryRepository.deleteByUserId(userId);

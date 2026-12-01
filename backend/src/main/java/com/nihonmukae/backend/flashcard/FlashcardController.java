@@ -66,6 +66,14 @@ public class FlashcardController {
         return ApiResponse.success(flashcardService.createCard(principal.getId(), id, req));
     }
 
+    // Nhập thẻ từ CSV (máy khách đã tách thành các dòng). Xuất CSV thì máy khách dựng từ danh sách thẻ.
+    @PostMapping("/decks/{id}/import")
+    public ApiResponse<FlashcardService.ImportResult> importCards(@AuthenticationPrincipal JwtUserPrincipal principal,
+                                                                  @PathVariable UUID id,
+                                                                  @RequestBody FlashcardService.ImportRequest req) {
+        return ApiResponse.success(flashcardService.importCards(principal.getId(), id, req));
+    }
+
     // Thẻ để ôn. mode=due (mặc định): thẻ chưa học hoặc đã đến hạn theo SM-2; mode=all: mọi thẻ trong deck.
     // limit: số thẻ tối đa, bỏ trống là lấy hết. Thẻ hay bấm Khó, Bình thường được xếp trước, trong cùng nhóm thì ngẫu nhiên.
     @GetMapping("/decks/{id}/study")

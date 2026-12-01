@@ -1,7 +1,14 @@
 package com.nihonmukae.backend.flashcard;
 
 import com.nihonmukae.backend.auth.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nihonmukae.backend.dictionary.DictionaryService;
+import com.nihonmukae.backend.dictionary.KanjiService;
+import com.nihonmukae.backend.dictionary.dto.DictDtos.KanjiDetail;
+import com.nihonmukae.backend.flashcard.dto.CardContent.GrammarCard;
+import com.nihonmukae.backend.flashcard.dto.CardContent.KanjiCard;
+import com.nihonmukae.backend.flashcard.dto.CardContent.KanjiWord;
+import com.nihonmukae.backend.grammar.GrammarService;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Entry;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Example;
 import com.nihonmukae.backend.dictionary.dto.DictDtos.Meaning;
@@ -38,13 +45,25 @@ public class FlashcardService {
     private final UserRepository userRepository;
     private final DictionaryService dictionaryService;
     private final SrsService srsService;
+    private final KanjiService kanjiService;
+    private final GrammarService grammarService;
+    private final ObjectMapper mapper;
+
+    /** Số từ ví dụ ở thẻ Hán tự. */
+    static final int KANJI_WORDS = 3;
 
     public FlashcardService(DeckRepository deckRepository,
                             CardRepository cardRepository,
                             CardReviewRepository reviewRepository,
                             UserRepository userRepository,
                             DictionaryService dictionaryService,
-                            SrsService srsService) {
+                            SrsService srsService,
+                            KanjiService kanjiService,
+                            GrammarService grammarService,
+                            ObjectMapper mapper) {
+        this.kanjiService = kanjiService;
+        this.grammarService = grammarService;
+        this.mapper = mapper;
         this.dictionaryService = dictionaryService;
         this.srsService = srsService;
         this.deckRepository = deckRepository;
@@ -123,6 +142,12 @@ public class FlashcardService {
     @Transactional
     public CardResponse createCard(UUID userId, UUID deckId, CardRequest req) {
         FlashcardDeck deck = getOwnedDeck(userId, deckId);
+        if (!isBlank(req.getKanji())) {
+            return toCardResponse(cardRepository.saveAndFlush(kanjiCard(deck, req.getKanji().trim())));
+        }
+        if (req.getGrammarId() != null) {
+            return toCardResponse(cardRepository.saveAndFlush(grammarCard(deck, req.getGrammarId())));
+        }
         Entry word = req.getWordId() == null ? null : dictionaryService.getEntry(req.getWordId());
 
         String front = isBlank(req.getFront()) && word != null ? buildFront(word) : req.getFront();
@@ -137,6 +162,164 @@ public class FlashcardService {
                 .wordId(word == null ? null : word.id())
                 .build();
         return toCardResponse(cardRepository.saveAndFlush(card));
+    }
+
+    /** Thẻ Hán tự: nội dung lấy từ từ điển Hán tự, chụp lại ở cột extra. */
+    Flashcard kanjiCard(FlashcardDeck deck, String kanji) {
+        KanjiCard info = kanjiContent(kanjiService.detail(kanji));
+        StringBuilder back = new StringBuilder(String.join(", ", info.hanViet()));
+        if (!isBlank(info.meaning())) {
+            back.append(back.isEmpty() ? "" : " · ").append(info.meaning());
+        }
+        back.append("\nOn: ").append(info.onYomi().isEmpty() ? "-" : String.join("、", info.onYomi()))
+                .append(" / Kun: ").append(info.kunYomi().isEmpty() ? "-" : String.join("、", info.kunYomi()));
+        for (KanjiWord w : info.words()) {
+            back.append("\n").append(w.word()).append(" (").append(w.kana()).append(")")
+                    .append(isBlank(w.meaning()) ? "" : ": " + w.meaning());
+        }
+        String front = info.kanji() + (info.words().isEmpty() ? ""
+                : "\n" + String.join("、", info.words().stream().map(KanjiWord::word).toList()));
+        return Flashcard.builder().deck(deck).front(front).back(back.toString().trim()).kanji(info.kanji())
+                .extra(toMap(info)).build();
+    }
+
+    static KanjiCard kanjiContent(KanjiDetail d) {
+        String meaning = d.meaningVi() != null && !d.meaningVi().isBlank()
+                ? cleanMeaning(d.meaningVi())
+                : String.join(", ", d.meaningsEn().stream().limit(3).toList());
+        List<KanjiWord> words = new ArrayList<>();
+        for (Entry e : d.words()) {
+            if (words.size() >= KANJI_WORDS) {
+                break;
+            }
+            if (e.kanji() == null || !e.kanji().contains(d.kanji()) || e.kanji().equals(d.kanji())) {
+                continue;
+            }
+            String m = e.meanings().stream().findFirst().map(Meaning::meaning).map(FlashcardService::cleanMeaning).orElse("");
+            words.add(new KanjiWord(e.kanji(), e.kana(), m.split("[;；]")[0].trim()));
+        }
+        return new KanjiCard(d.kanji(), d.hanViet(), d.onYomi(), d.kunYomi(), meaning, words);
+    }
+
+    /** Thẻ ngữ pháp: mẫu, nghĩa, cách chia và câu ví dụ đầu tiên của mẫu. */
+    Flashcard grammarCard(FlashcardDeck deck, long grammarId) {
+        GrammarService.Detail d = grammarService.detail(grammarId);
+        GrammarService.Example ex = d.examples().isEmpty() ? null : d.examples().get(0);
+        String levels = String.join(" · ", java.util.stream.Stream.concat(java.util.stream.Stream.of(d.level()),
+                d.extraLevels().stream()).map(l -> "N" + l).toList());
+        GrammarCard info = new GrammarCard(d.id(), d.pattern(), levels, d.meaning(), d.connection(),
+                ex == null ? null : ex.ja(), ex == null ? null : ex.vi());
+        String front = info.pattern() + (info.exampleJa() == null ? "" : "\n" + info.exampleJa());
+        StringBuilder back = new StringBuilder(info.meaning());
+        if (!info.connection().isEmpty()) {
+            back.append("\nCách chia: ").append(String.join("; ", info.connection()));
+        }
+        if (info.exampleVi() != null) {
+            back.append("\n").append(info.exampleVi());
+        }
+        return Flashcard.builder().deck(deck).front(front).back(back.toString()).grammarId(d.id())
+                .extra(toMap(info)).build();
+    }
+
+    static String cleanMeaning(String m) {
+        return m.replaceFirst("^◆\\s*", "").replaceFirst("[.。]\\s*$", "").trim();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toMap(Object o) {
+        return mapper.convertValue(o, Map.class);
+    }
+
+    // ─── Nhập từ CSV ────────────────────────────────────────────────────
+
+    /** Số thẻ tối đa mỗi lần nhập: thẻ Hán tự, ngữ pháp phải tra lại từ điển nên không để quá nhiều. */
+    public static final int MAX_IMPORT = 500;
+
+    /** Một dòng CSV (máy khách đã tách cột). type: word, kanji, grammar, custom hoặc trống; ref: mã từ, chữ Hán hoặc mã mẫu. */
+    public record ImportRow(String type, String front, String back, String ref) {
+    }
+
+    public record ImportRequest(List<ImportRow> rows) {
+    }
+
+    public record ImportResult(int added, int skipped, List<String> problems) {
+    }
+
+    /**
+     * Thêm thẻ từ các dòng CSV. Thẻ Hán tự, ngữ pháp có ref thì dựng lại từ từ điển; không tra được thì giữ thành
+     * thẻ chữ thường nếu dòng có đủ mặt trước, mặt sau. Thẻ từ vựng giữ nguyên nội dung, gắn lại mã từ nếu còn trong
+     * từ điển. Không chạy trong một transaction lớn: dòng lỗi bị bỏ qua, các dòng khác vẫn được thêm.
+     */
+    public ImportResult importCards(UUID userId, UUID deckId, ImportRequest req) {
+        FlashcardDeck deck = getOwnedDeck(userId, deckId);
+        List<ImportRow> rows = req == null || req.rows() == null ? List.of() : req.rows();
+        if (rows.isEmpty()) {
+            throw new IllegalArgumentException("File không có thẻ nào");
+        }
+        if (rows.size() > MAX_IMPORT) {
+            throw new IllegalArgumentException("Mỗi lần nhập tối đa " + MAX_IMPORT + " thẻ, file có " + rows.size()
+                    + ". Hãy chia file nhỏ hơn.");
+        }
+        List<Long> wordIds = new ArrayList<>();
+        for (ImportRow r : rows) {
+            Long id = "word".equals(type(r)) ? parseLong(r.ref()) : null;
+            if (id != null) {
+                wordIds.add(id);
+            }
+        }
+        java.util.Set<Long> knownWords = new java.util.HashSet<>();
+        for (Entry e : dictionaryService.getEntries(wordIds.stream().distinct().toList())) {
+            knownWords.add(e.id());
+        }
+        int added = 0;
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            ImportRow r = rows.get(i);
+            String type = type(r);
+            Flashcard card = null;
+            try {
+                if (type.equals("kanji") && !isBlank(r.ref())) {
+                    card = kanjiCard(deck, r.ref().trim());
+                } else if (type.equals("grammar") && parseLong(r.ref()) != null) {
+                    card = grammarCard(deck, parseLong(r.ref()));
+                }
+            } catch (RuntimeException e) {
+                card = null; // không tra được: thử giữ thành thẻ chữ thường bên dưới
+            }
+            if (card == null) {
+                if (isBlank(r.front()) || isBlank(r.back())) {
+                    if (problems.size() < 20) {
+                        problems.add("Dòng " + (i + 1) + ": thiếu mặt trước hoặc mặt sau");
+                    }
+                    continue;
+                }
+                Long wordId = type.equals("word") ? parseLong(r.ref()) : null;
+                card = Flashcard.builder().deck(deck).front(limit(r.front().trim())).back(limit(r.back().trim()))
+                        .wordId(wordId != null && knownWords.contains(wordId) ? wordId : null).build();
+            }
+            cardRepository.save(card);
+            added++;
+        }
+        return new ImportResult(added, rows.size() - added, problems);
+    }
+
+    private static String type(ImportRow r) {
+        return r.type() == null ? "" : r.type().trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static Long parseLong(String s) {
+        if (s == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String limit(String s) {
+        return s.length() > 5000 ? s.substring(0, 5000) : s;
     }
 
     @Transactional
@@ -352,8 +535,33 @@ public class FlashcardService {
                 .back(c.getBack())
                 .imageUrl(c.getImageUrl())
                 .wordId(c.getWordId())
+                .kind(kindOf(c))
+                .kanji(c.getKanji())
+                .grammarId(c.getGrammarId())
+                .kanjiInfo(c.getKanji() != null && c.getExtra() != null ? convert(c.getExtra(), KanjiCard.class) : null)
+                .grammarInfo(c.getKanji() == null && c.getExtra() != null && c.getExtra().containsKey("pattern")
+                        ? convert(c.getExtra(), GrammarCard.class) : null)
                 .createdAt(c.getCreatedAt())
                 .build();
+    }
+
+    /** word (từ điển), kanji, grammar hoặc custom (tự viết). Thẻ ngữ pháp mất liên kết (mẫu bị xoá) vẫn là grammar. */
+    static String kindOf(Flashcard c) {
+        if (c.getKanji() != null) {
+            return "kanji";
+        }
+        if (c.getGrammarId() != null || (c.getExtra() != null && c.getExtra().containsKey("pattern"))) {
+            return "grammar";
+        }
+        return c.getWordId() != null ? "word" : "custom";
+    }
+
+    private <T> T convert(Map<String, Object> extra, Class<T> type) {
+        try {
+            return mapper.convertValue(extra, type);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     FlashcardDeck getOwnedDeck(UUID userId, UUID deckId) {

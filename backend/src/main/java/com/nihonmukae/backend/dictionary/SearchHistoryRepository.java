@@ -4,10 +4,12 @@ import com.nihonmukae.backend.shared.entity.SearchHistory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.UUID;
 
 @Repository
@@ -32,4 +34,9 @@ public interface SearchHistoryRepository extends JpaRepository<SearchHistory, Lo
     long deleteByIdAndUserId(Long id, UUID userId);
 
     void deleteByUserId(UUID userId);
+
+    // Xoá nhiều mục một lần; mục không thuộc user này thì không bị xoá
+    @Modifying
+    @Query("DELETE FROM SearchHistory h WHERE h.userId = :userId AND h.id IN :ids")
+    int deleteSome(@Param("userId") UUID userId, @Param("ids") Collection<Long> ids);
 }

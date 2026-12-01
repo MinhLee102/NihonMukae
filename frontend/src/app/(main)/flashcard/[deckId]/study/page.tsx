@@ -14,6 +14,8 @@ import {
   reviewCard,
   type CardDto,
   type DeckDto,
+  type GrammarCardInfo,
+  type KanjiCardInfo,
   type ReviewRating,
   type StudyMode,
 } from "@/lib/api/flashcard";
@@ -86,6 +88,26 @@ function backSize(text: string) {
 }
 
 function FrontFace({ card }: { card: CardDto }) {
+  const k = card.kanjiInfo;
+  if (k) {
+    return (
+      <>
+        <p className="font-serif text-7xl leading-none text-neutral-900 sm:text-8xl">{k.kanji}</p>
+        {k.words.length > 0 && (
+          <p className="mt-6 font-serif text-xl text-neutral-500 sm:text-2xl">{k.words.map((w) => w.word).join("、")}</p>
+        )}
+      </>
+    );
+  }
+  const g = card.grammarInfo;
+  if (g) {
+    return (
+      <>
+        <p className={`font-serif ${frontSize(g.pattern)} break-words text-neutral-900`}>{g.pattern}</p>
+        {g.exampleJa && <p className="mt-6 max-w-lg font-serif text-lg leading-8 text-neutral-600 sm:text-xl">{g.exampleJa}</p>}
+      </>
+    );
+  }
   const [main, ...rest] = card.front.split("\n");
   return (
     <>
@@ -100,6 +122,8 @@ function FrontFace({ card }: { card: CardDto }) {
  * from the dictionary (cards made from the dictionary). Other cards show their own extra lines.
  */
 function BackFace({ card }: { card: CardDto }) {
+  if (card.kanjiInfo) return <KanjiBack info={card.kanjiInfo} />;
+  if (card.grammarInfo) return <GrammarBack info={card.grammarInfo} />;
   const [meaning, ...rest] = card.back.split("\n");
   const fromDictionary = !!card.exampleJa;
   return (
@@ -115,6 +139,65 @@ function BackFace({ card }: { card: CardDto }) {
         </div>
       ) : (
         rest.length > 0 && <p className="mt-5 text-base leading-7 text-neutral-400 sm:text-lg">{rest.join(" ")}</p>
+      )}
+    </>
+  );
+}
+
+/** Kanji card back: Han Viet, meaning, On and Kun readings, then each example word with its reading and meaning. */
+function KanjiBack({ info }: { info: KanjiCardInfo }) {
+  return (
+    <>
+      <p className="text-3xl font-bold uppercase tracking-wide text-sky-400 sm:text-4xl">
+        {info.hanViet.length ? info.hanViet.join(", ") : info.kanji}
+      </p>
+      {info.meaning && <p className="mt-3 text-lg text-white sm:text-xl">{info.meaning}</p>}
+      <div className="mt-5 grid w-full max-w-lg grid-cols-2 gap-3 text-left text-sm">
+        <div className="rounded-xl bg-white/5 px-3 py-2">
+          <p className="text-[10px] uppercase tracking-widest text-neutral-500">Âm On</p>
+          <p className="mt-0.5 text-neutral-100">{info.onYomi.length ? info.onYomi.join("、") : "-"}</p>
+        </div>
+        <div className="rounded-xl bg-white/5 px-3 py-2">
+          <p className="text-[10px] uppercase tracking-widest text-neutral-500">Âm Kun</p>
+          <p className="mt-0.5 text-neutral-100">{info.kunYomi.length ? info.kunYomi.join("、") : "-"}</p>
+        </div>
+      </div>
+      {info.words.length > 0 && (
+        <ul className="mt-4 w-full max-w-lg space-y-1.5 text-left">
+          {info.words.map((w) => (
+            <li key={w.word} className="flex flex-wrap items-baseline gap-x-2 rounded-xl bg-white/5 px-3 py-2">
+              <span className="font-serif text-base text-neutral-100">{w.word}</span>
+              <span className="text-sm text-sky-300">{w.kana}</span>
+              {w.meaning && <span className="text-sm text-neutral-400">{w.meaning}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Grammar card back: meaning, how to attach the pattern, and the front example's translation. */
+function GrammarBack({ info }: { info: GrammarCardInfo }) {
+  return (
+    <>
+      <p className={`${backSize(info.meaning)} break-words text-white`}>{info.meaning}</p>
+      <p className="mt-2 text-xs font-semibold text-emerald-400">{info.levels}</p>
+      {info.connection.length > 0 && (
+        <div className="mt-5 flex w-full max-w-lg flex-col items-start gap-1.5 text-left">
+          <p className="text-[10px] uppercase tracking-widest text-neutral-500">Cách dùng</p>
+          {info.connection.map((c, i) => (
+            <span key={i} className="rounded-lg bg-white/10 px-3 py-1 font-mono text-sm text-sky-200">
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
+      {info.exampleJa && (
+        <div className="mt-5 w-full max-w-lg rounded-2xl bg-white/5 px-4 py-3 text-left">
+          <p className="font-serif text-base leading-7 text-neutral-100">{info.exampleJa}</p>
+          {info.exampleVi && <p className="mt-1 text-sm leading-6 text-neutral-400">{info.exampleVi}</p>}
+        </div>
       )}
     </>
   );

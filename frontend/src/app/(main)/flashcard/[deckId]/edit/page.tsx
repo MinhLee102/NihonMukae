@@ -7,6 +7,7 @@ import { ChevronLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { cardFontClass } from "@/lib/japanese";
 import { RequireAuth } from "@/components/flashcard/RequireAuth";
 import { DeckFormModal } from "@/components/flashcard/DeckFormModal";
+import { CsvTools } from "@/components/flashcard/CsvTools";
 import { useAuthStore } from "@/store/authStore";
 import {
   deleteCard,
@@ -131,10 +132,17 @@ function CardRow({
   const [frontMain, ...frontRest] = card.front.split("\n");
   const [backMain, ...backRest] = card.back.split("\n");
   const review = formatNextReview(card.nextReviewAt);
+  // Kanji and grammar cards are shown from the dictionary data saved with them, so editing the text would not change them
+  const structured = card.kind === "kanji" || card.kind === "grammar";
 
   return (
     <div className="flex items-center gap-4 rounded-2xl border border-black/5 bg-white px-5 py-4">
       <div className="min-w-0 flex-1">
+        {structured && (
+          <span className="mb-0.5 inline-block rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+            {card.kind === "kanji" ? "Hán tự" : "Ngữ pháp"}
+          </span>
+        )}
         <p className={`truncate ${cardFontClass(frontMain)} text-lg text-neutral-900`}>{frontMain}</p>
         {frontRest.length > 0 && <p className="truncate text-xs text-neutral-400">{frontRest.join(" ")}</p>}
       </div>
@@ -144,14 +152,16 @@ function CardRow({
       </div>
       <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${review.className}`}>{review.text}</span>
       <div className="flex shrink-0 gap-1">
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          aria-label="Sửa thẻ"
-          className="rounded-full p-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-        >
-          <Pencil size={16} />
-        </button>
+        {!structured && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label="Sửa thẻ"
+            className="rounded-full p-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+          >
+            <Pencil size={16} />
+          </button>
+        )}
         <button
           type="button"
           onClick={remove}
@@ -248,6 +258,19 @@ function DeckEditor() {
           </Link>
         </div>
       </div>
+
+      {deck && (
+        <CsvTools
+          deckId={deckId}
+          deckName={deck.name}
+          cards={cards}
+          onImported={() => {
+            getCards(deckId)
+              .then(setCards)
+              .catch(() => undefined);
+          }}
+        />
+      )}
 
       <div className="relative mb-4">
         <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />

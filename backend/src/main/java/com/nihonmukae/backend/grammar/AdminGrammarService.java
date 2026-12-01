@@ -379,6 +379,9 @@ public class AdminGrammarService {
             levels.addAll(r.extra());
         }
         levels.remove(main.level());
+        // Thẻ flashcard của các mẫu bị xoá chuyển sang mẫu được giữ
+        jdbc.update("UPDATE flashcards SET grammar_id = :keep WHERE grammar_id IN (:ids)",
+                new MapSqlParameterSource("keep", keep.id()).addValue("ids", others));
         jdbc.update("DELETE FROM grammar_points WHERE id IN (:ids)", new MapSqlParameterSource("ids", others));
         try {
             jdbc.update("""

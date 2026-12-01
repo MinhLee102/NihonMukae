@@ -8,15 +8,20 @@ import { useAuthModalStore } from "@/store/authModalStore";
 import { createCard, getApiErrorMessage, getDecks, type DeckDto } from "@/lib/api/flashcard";
 
 /**
- * Button on a dictionary word: pick a deck and add the word as a card.
+ * Button on a dictionary word, a kanji or a grammar pattern: pick a deck and add it as a card (pass exactly one of
+ * wordId, kanji, grammarId).
  * "icon" is the round ⊕ used in the dictionary, "pill" is the labelled button
  * used inside the My Shelf word popup (its menu opens upward).
  */
 export function AddToFlashcardButton({
   wordId,
+  kanji,
+  grammarId,
   variant = "icon",
 }: {
-  wordId: number;
+  wordId?: number;
+  kanji?: string;
+  grammarId?: number;
   variant?: "icon" | "pill";
 }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -50,7 +55,7 @@ export function AddToFlashcardButton({
 
   const add = async (deck: DeckDto) => {
     try {
-      await createCard(deck.id, { wordId });
+      await createCard(deck.id, { wordId, kanji, grammarId });
       setMessage(`Đã thêm vào "${deck.name}"`);
     } catch (err) {
       setMessage(getApiErrorMessage(err));

@@ -246,8 +246,9 @@ public class FlashcardService {
     }
 
     /**
-     * Thêm thẻ từ các dòng CSV. Thẻ Hán tự, ngữ pháp có ref thì dựng lại từ từ điển; không tra được thì giữ thành
-     * thẻ chữ thường nếu dòng có đủ mặt trước, mặt sau. Thẻ từ vựng giữ nguyên nội dung, gắn lại mã từ nếu còn trong
+     * Thêm thẻ từ các dòng CSV. Thẻ Hán tự, ngữ pháp có ref thì dựng lại từ từ điển; thẻ ngữ pháp chỉ có tên mẫu thì
+     * tìm mẫu trùng tên; thẻ từ vựng không có ref thì tra từ điển theo mặt chữ. Không tra được thì giữ thành thẻ chữ
+     * thường nếu dòng có đủ mặt trước, mặt sau. Thẻ từ vựng có ref giữ nguyên nội dung, gắn lại mã từ nếu còn trong
      * từ điển. Không chạy trong một transaction lớn: dòng lỗi bị bỏ qua, các dòng khác vẫn được thêm.
      */
     public ImportResult importCards(UUID userId, UUID deckId, ImportRequest req) {
@@ -282,6 +283,15 @@ public class FlashcardService {
                     card = kanjiCard(deck, r.ref().trim());
                 } else if (type.equals("grammar") && parseLong(r.ref()) != null) {
                     card = grammarCard(deck, parseLong(r.ref()));
+                } else if (type.equals("grammar") && !isBlank(r.front())) {
+                    // Chỉ có tên mẫu: tìm mẫu trùng tên trong kho ngữ pháp
+                    Long id = grammarService.findId(firstLine(r.front()));
+                    card = id == null ? null : grammarCard(deck, id);
+                } else if (type.equals("word") && parseLong(r.ref()) == null && !isBlank(r.front())) {
+                    // Chỉ có mặt chữ: tra từ điển, lấy cách đọc, nghĩa tiếng Việt và câu ví dụ như khi thêm từ từ điển
+                    Entry e = lookupWord(firstLine(r.front()));
+                    card = e == null ? null : Flashcard.builder().deck(deck).front(buildFront(e)).back(buildBack(e))
+                            .wordId(e.id()).build();
                 }
             } catch (RuntimeException e) {
                 card = null; // không tra được: thử giữ thành thẻ chữ thường bên dưới
@@ -301,6 +311,20 @@ public class FlashcardService {
             added++;
         }
         return new ImportResult(added, rows.size() - added, problems);
+    }
+
+    private static String firstLine(String s) {
+        return s.split("\n")[0].trim();
+    }
+
+    /** Mục từ điển có đúng mặt chữ này (có chữ Hán thì so chữ Hán, toàn kana thì so cách đọc), hoặc null. */
+    private Entry lookupWord(String word) {
+        boolean kanaOnly = word.codePoints().allMatch(cp -> (cp >= 0x3040 && cp <= 0x30FF) || cp == 0x30FC);
+        try {
+            return kanaOnly ? dictionaryService.lookup(null, word) : dictionaryService.lookup(word, null);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static String type(ImportRow r) {

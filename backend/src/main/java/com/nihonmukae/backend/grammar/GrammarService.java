@@ -33,6 +33,7 @@ public class GrammarService {
 
     private volatile GrammarMatcher matcher;
     private volatile Map<Long, Summary> matcherRows = Map.of();
+    private volatile Map<String, Long> patternIds = Map.of();
     private volatile long matcherBuiltAt;
 
     public GrammarService(NamedParameterJdbcTemplate jdbc, ObjectMapper mapper) {
@@ -182,6 +183,7 @@ public class GrammarService {
                 return matcher;
             }
             Map<Long, Summary> rows = new HashMap<>();
+            Map<String, Long> ids = new HashMap<>();
             List<GrammarMatcher.Point> points = new ArrayList<>();
             // Cấp dễ trước để khi hai mẫu khớp cùng đoạn thì mẫu cấp dễ được giữ
             jdbc.query("SELECT " + SUMMARY_COLS + " FROM grammar_points WHERE " + READY
@@ -189,12 +191,49 @@ public class GrammarService {
                 Summary s = summary(rs);
                 rows.put(s.id(), s);
                 points.add(new GrammarMatcher.Point(s.id(), s.pattern(), s.reading()));
+                for (String key : patternKeys(s.pattern())) {
+                    ids.putIfAbsent(key, s.id());
+                }
             });
             matcher = new GrammarMatcher(points);
             matcherRows = rows;
+            patternIds = ids;
             matcherBuiltAt = System.currentTimeMillis();
             return matcher;
         }
+    }
+
+    /**
+     * Mẫu đã có nội dung trùng tên với pattern (bỏ 〜, khoảng trắng; thử từng dạng ngăn bằng /, phần trong ngoặc bỏ
+     * đi hoặc giữ lại), hoặc null. Dùng khi nhập thẻ ngữ pháp từ CSV chỉ có tên mẫu.
+     */
+    public Long findId(String pattern) {
+        if (pattern == null || pattern.isBlank()) {
+            return null;
+        }
+        currentMatcher();
+        Map<String, Long> ids = patternIds;
+        for (String key : patternKeys(pattern)) {
+            Long id = ids.get(key);
+            if (id != null) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    /** Các khoá so tên mẫu: ～ようが/ようと(も) cho ようが, ようと, ようとも. */
+    static List<String> patternKeys(String pattern) {
+        List<String> out = new ArrayList<>();
+        for (String variant : GrammarValidator.normPattern(pattern).split("[/／]")) {
+            for (String v : new String[]{variant.replaceAll("\\([^)]*\\)", ""), variant.replaceAll("[()]", "")}) {
+                String key = GrammarDuplicates.patternKey(v);
+                if (!key.isEmpty() && !out.contains(key)) {
+                    out.add(key);
+                }
+            }
+        }
+        return out;
     }
 
     private <T> List<T> readList(String json, TypeReference<List<T>> type) {

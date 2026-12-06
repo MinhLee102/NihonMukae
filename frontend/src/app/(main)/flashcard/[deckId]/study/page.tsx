@@ -331,6 +331,24 @@ function StudySession() {
   const current = phase === "study" ? queue[index] : undefined;
   const repeats = queue.length - cards.length;
 
+  // Space turns the card over from anywhere on the page while studying, not only when the card has focus
+  useEffect(() => {
+    if (phase !== "study") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      // Also stops Space from pressing a focused button, such as the rating just clicked, or scrolling the page
+      e.preventDefault();
+      if (e.repeat) return;
+      if (target instanceof HTMLButtonElement) target.blur();
+      setFlipped((f) => !f);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [phase]);
+
   return (
     <div className="mx-auto flex max-w-[720px] flex-col items-stretch pt-4 sm:pt-12">
       <div className="mb-6 flex items-center gap-3 text-sm">
@@ -473,7 +491,8 @@ function StudySession() {
               aria-label={flipped ? "Lật về mặt trước" : "Lật thẻ"}
               onClick={() => setFlipped((f) => !f)}
               onKeyDown={(e) => {
-                if (e.key === " " || e.key === "Enter") {
+                // Space is handled for the whole page above
+                if (e.key === "Enter") {
                   e.preventDefault();
                   setFlipped((f) => !f);
                 }
@@ -486,7 +505,7 @@ function StudySession() {
                 <div className="flex min-h-full flex-col items-center justify-center px-6 py-8 text-center">
                   <span className="mb-6 text-xs tracking-widest text-neutral-400">MẶT TRƯỚC</span>
                   <FrontFace card={current} />
-                  <span className="mt-10 text-sm text-neutral-300">Nhấn để lật thẻ</span>
+                  <span className="mt-10 text-sm text-neutral-300">Nhấn hoặc bấm Space để lật thẻ</span>
                 </div>
               </div>
               <div className="absolute inset-0 overflow-y-auto rounded-3xl bg-[#1A1A1A] shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">

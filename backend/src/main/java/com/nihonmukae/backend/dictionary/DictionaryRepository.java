@@ -251,13 +251,17 @@ public class DictionaryRepository {
 
         Map<Long, List<PublicContribution>> contributions = new HashMap<>();
         jdbc.query("""
-                SELECT c.id, c.entry_id, c.kind, c.ja, c.vi, c.created_at, u.name, u.email
+                SELECT c.id, c.entry_id, c.kind, c.ja, c.vi, c.status, c.created_at, u.name, u.email
                 FROM dict_contributions c JOIN users u ON u.id = c.user_id
-                WHERE c.entry_id IN (:ids) AND c.status = 'APPROVED' ORDER BY c.created_at
+                WHERE c.entry_id IN (:ids) AND c.status IN ('PENDING', 'APPROVED')
+                  AND NOT (c.status = 'APPROVED' AND c.kind = 'meaning' AND EXISTS (
+                      SELECT 1 FROM dict_meanings m WHERE m.entry_id = c.entry_id AND lower(m.meaning) = lower(c.vi)))
+                ORDER BY c.created_at
                 """, p, rs -> {
             contributions.computeIfAbsent(rs.getLong("entry_id"), k -> new ArrayList<>())
                     .add(new PublicContribution(rs.getLong("id"), rs.getString("kind"), rs.getString("ja"),
                             rs.getString("vi"), displayName(rs.getString("name"), rs.getString("email")),
+                            rs.getString("status"),
                             rs.getObject("created_at", OffsetDateTime.class).atZoneSameInstant(ZoneOffset.UTC)));
         });
 

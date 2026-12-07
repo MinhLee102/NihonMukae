@@ -281,7 +281,7 @@ export default function DictionaryPage() {
                   </div>
                 )}
 
-                {/* Đóng góp của người dùng đã được duyệt */}
+                {/* Đóng góp của người dùng: bản chờ duyệt và bản đã duyệt (nghĩa đã duyệt nằm ở danh sách nghĩa chính) */}
                 {selectedWord.contributions.length > 0 && (
                   <div className="flex flex-col gap-3 rounded-xl bg-[#F5F3EE] p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Từ cộng đồng</p>
@@ -293,7 +293,10 @@ export default function DictionaryPage() {
                           {c.kind === "note" && <span className="mr-1.5 text-[11px] text-neutral-400">Ghi chú:</span>}
                           {c.vi}
                         </p>
-                        <p className="text-[11px] text-neutral-400">Đóng góp bởi {c.contributor}</p>
+                        <p className="text-[11px] text-neutral-400">
+                          Đóng góp bởi {c.contributor}
+                          {c.status === "PENDING" && <span className="ml-1.5 text-amber-600">· Chờ duyệt</span>}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -382,7 +385,15 @@ export default function DictionaryPage() {
         />
       )}
       {contributing && selectedWord && (
-        <ContributeDialog word={selectedWord} onClose={() => setContributing(false)} />
+        <ContributeDialog
+          word={selectedWord}
+          onClose={() => setContributing(false)}
+          onSent={(c) => {
+            const add = (w: WordDto) => (w.id === selectedWord.id ? { ...w, contributions: [...w.contributions, c] } : w);
+            setSelectedWord((w) => (w ? add(w) : w));
+            setSearchResults((list) => list.map(add));
+          }}
+        />
       )}
     </div>
   );

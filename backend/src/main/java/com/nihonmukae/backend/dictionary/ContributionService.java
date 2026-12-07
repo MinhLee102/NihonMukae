@@ -16,7 +16,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Đóng góp của người dùng (nghĩa bổ sung, câu ví dụ, ghi chú): lưu ở trạng thái PENDING, admin duyệt mới hiện. */
+/**
+ * Đóng góp của người dùng (nghĩa bổ sung, câu ví dụ, ghi chú): lưu ở trạng thái PENDING và hiện công khai ngay, ghi rõ
+ * là chờ duyệt. Admin có thể xoá hoặc từ chối; nghĩa được duyệt trở thành nghĩa chính thức (xem AdminDictionaryService).
+ */
 @Service
 public class ContributionService {
 

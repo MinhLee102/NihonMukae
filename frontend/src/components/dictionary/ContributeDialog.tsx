@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { submitContribution, type ContributionKind, type WordDto } from "@/lib/api/dictionary";
+import { submitContribution, type ContributionDto, type ContributionKind, type WordDto } from "@/lib/api/dictionary";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 
 const KINDS: { id: ContributionKind; label: string; hint: string }[] = [
@@ -15,8 +15,19 @@ const KINDS: { id: ContributionKind; label: string; hint: string }[] = [
 const field =
   "w-full rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm outline-none focus:border-black/30";
 
-/** Gửi đóng góp cho một từ. Nội dung ở trạng thái chờ duyệt, chỉ hiện công khai sau khi admin duyệt. */
-export function ContributeDialog({ word, onClose }: { word: WordDto; onClose: () => void }) {
+/**
+ * Gửi đóng góp cho một từ. Nội dung hiện công khai ngay với nhãn "chờ duyệt"; nghĩa được admin duyệt thành nghĩa chính thức.
+ * `onSent` nhận đóng góp vừa gửi để nơi mở hộp thoại hiện ngay, khỏi tra lại từ.
+ */
+export function ContributeDialog({
+  word,
+  onClose,
+  onSent,
+}: {
+  word: WordDto;
+  onClose: () => void;
+  onSent?: (contribution: ContributionDto) => void;
+}) {
   const [kind, setKind] = useState<ContributionKind>("meaning");
   const [ja, setJa] = useState("");
   const [vi, setVi] = useState("");
@@ -30,8 +41,10 @@ export function ContributeDialog({ word, onClose }: { word: WordDto; onClose: ()
     try {
       setSaving(true);
       setError(null);
-      await submitContribution(word.id, { kind, ja: kind === "example" ? ja : undefined, vi });
+      const res = await submitContribution(word.id, { kind, ja: kind === "example" ? ja : undefined, vi });
       setSent(true);
+      const c = res.data;
+      if (c) onSent?.({ id: c.id, kind: c.kind, ja: c.ja, vi: c.vi, contributor: "Bạn", status: "PENDING", createdAt: c.createdAt });
     } catch (err) {
       setError(getApiErrorMessage(err, "Không gửi được đóng góp."));
     } finally {
@@ -64,7 +77,8 @@ export function ContributeDialog({ word, onClose }: { word: WordDto; onClose: ()
           <div className="px-6 py-8 text-center">
             <p className="font-medium text-neutral-900">Cảm ơn bạn đã đóng góp.</p>
             <p className="mt-1 text-sm text-neutral-500">
-              Nội dung sẽ hiện công khai, kèm tên bạn, sau khi quản trị viên duyệt.
+              Nội dung đã hiện công khai kèm tên bạn, ghi là đang chờ duyệt. Nghĩa được quản trị viên duyệt sẽ thành
+              nghĩa chính thức của từ.
             </p>
             <div className="mt-5 flex justify-center gap-2">
               <Link

@@ -18,13 +18,17 @@ export interface ExampleDto {
 
 export type ContributionKind = 'meaning' | 'example' | 'note';
 
-/** Đóng góp đã được admin duyệt. */
+/**
+ * Đóng góp hiện công khai: cả bản chờ duyệt lẫn bản đã duyệt. Nghĩa đã duyệt đã nằm trong `meanings` (nghĩa chính thức)
+ * nên không có ở đây.
+ */
 export interface ContributionDto {
   id: number;
   kind: ContributionKind;
   ja?: string | null;
   vi: string;
   contributor: string;
+  status: 'PENDING' | 'APPROVED';
   createdAt: string;
 }
 

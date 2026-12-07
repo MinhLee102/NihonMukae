@@ -220,10 +220,37 @@ public class AdminDictionaryService {
         if (updated == 0) {
             throw new NotFoundException("Không tìm thấy đóng góp");
         }
+        syncOfficialMeaning(id, "APPROVED".equals(req.status()));
+    }
+
+    /**
+     * Nghĩa góp ý được duyệt thành nghĩa chính thức: chép vào dict_meanings (source = community, idx từ 1000, đứng sau
+     * các nghĩa sẵn có), nên từ chưa có nghĩa Việt thôi hiện nghĩa tiếng Anh. Bỏ duyệt thì xoá dòng đó.
+     * Nghĩa trùng với một nghĩa đã có (không phân biệt hoa thường) thì không chép thêm.
+     */
+    private void syncOfficialMeaning(long contributionId, boolean approved) {
+        MapSqlParameterSource p = new MapSqlParameterSource("cid", contributionId);
+        if (!approved) {
+            jdbc.update("DELETE FROM dict_meanings WHERE contribution_id = :cid", p);
+            return;
+        }
+        jdbc.update("""
+                INSERT INTO dict_meanings (entry_id, idx, meaning, source, contribution_id)
+                SELECT c.entry_id,
+                       GREATEST(1000, COALESCE((SELECT max(m.idx) + 1 FROM dict_meanings m WHERE m.entry_id = c.entry_id), 0)),
+                       c.vi, 'community', c.id
+                FROM dict_contributions c
+                WHERE c.id = :cid AND c.kind = 'meaning'
+                  AND NOT EXISTS (SELECT 1 FROM dict_meanings m WHERE m.contribution_id = c.id)
+                  AND NOT EXISTS (SELECT 1 FROM dict_meanings m
+                                  WHERE m.entry_id = c.entry_id AND lower(m.meaning) = lower(c.vi))
+                """, p);
     }
 
     @Transactional
     public void deleteContribution(long id) {
+        // Xoá đóng góp đã duyệt thì bỏ luôn nghĩa chính thức sinh ra từ nó
+        syncOfficialMeaning(id, false);
         int deleted = jdbc.update("DELETE FROM dict_contributions WHERE id = :id", new MapSqlParameterSource("id", id));
         if (deleted == 0) {
             throw new NotFoundException("Không tìm thấy đóng góp");
@@ -308,7 +335,8 @@ public class AdminDictionaryService {
         jdbc.update("DELETE FROM dict_meanings WHERE entry_id = :id", p);
         jdbc.update("DELETE FROM dict_examples WHERE entry_id = :id", p);
         for (int i = 0; i < v.meanings().size(); i++) {
-            jdbc.update("INSERT INTO dict_meanings (entry_id, idx, meaning) VALUES (:id, :idx, :text)",
+            // Admin sửa tay thay toàn bộ nghĩa (kể cả nghĩa cộng đồng), mục được đánh dấu edited nên import không đụng tới
+            jdbc.update("INSERT INTO dict_meanings (entry_id, idx, meaning, source) VALUES (:id, :idx, :text, 'admin')",
                     new MapSqlParameterSource("id", id).addValue("idx", i).addValue("text", v.meanings().get(i)));
         }
         for (int i = 0; i < v.examples().size(); i++) {

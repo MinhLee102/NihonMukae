@@ -106,10 +106,11 @@ def main():
                 updated_at = now()
         """, entry_rows, page_size=2000)
 
-        # Nghĩa và ví dụ của các từ có kết quả mới: xoá bản cũ rồi chèn lại cho gọn
+        # Nghĩa và ví dụ của các từ có kết quả mới: xoá bản cũ rồi chèn lại cho gọn.
+        # Chỉ xoá nghĩa nguồn JMdict: nghĩa cộng đồng đã duyệt (source = community, idx từ 1000) được giữ.
         ids = sorted(words)
         if ids:
-            cur.execute("DELETE FROM dict_meanings WHERE entry_id = ANY(%s)", (ids,))
+            cur.execute("DELETE FROM dict_meanings WHERE entry_id = ANY(%s) AND source = 'jmdict'", (ids,))
             cur.execute("DELETE FROM dict_examples WHERE entry_id = ANY(%s)", (ids,))
         execute_values(cur, "INSERT INTO dict_meanings (entry_id, idx, meaning) VALUES %s", meaning_rows, page_size=5000)
         execute_values(cur, "INSERT INTO dict_examples (entry_id, idx, ja, vi, source, source_id) VALUES %s",

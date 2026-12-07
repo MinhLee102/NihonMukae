@@ -17,8 +17,11 @@ public final class DictDtos {
     public record Example(String sentence, String translation, String source, Long sourceId) {
     }
 
-    /** Đóng góp đã được admin duyệt, hiện công khai kèm tên người đóng góp. */
-    public record PublicContribution(long id, String kind, String ja, String vi, String contributor,
+    /**
+     * Đóng góp hiện công khai kèm tên người đóng góp: cả bản chờ duyệt (status PENDING) lẫn bản đã duyệt. Nghĩa đã duyệt
+     * nằm trong danh sách nghĩa chính thức nên không lặp lại ở đây. Bản bị từ chối hoặc bị admin xoá không hiện.
+     */
+    public record PublicContribution(long id, String kind, String ja, String vi, String contributor, String status,
                                      ZonedDateTime createdAt) {
     }
 

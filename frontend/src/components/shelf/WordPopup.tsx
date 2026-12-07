@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Pencil, X } from "lucide-react";
 import { AddToFlashcardButton } from "@/components/flashcard/AddToFlashcardButton";
-import { lookupAt, type SpanLookupDto } from "@/lib/api/dictionary";
+import { ContributeDialog } from "@/components/dictionary/ContributeDialog";
+import { lookupAt, type ContributionDto, type SpanLookupDto } from "@/lib/api/dictionary";
 import type { ShelfToken } from "@/lib/api/shelf";
 import { SentenceGrammar } from "@/components/shelf/SentenceGrammar";
 
@@ -75,6 +77,7 @@ export function WordPopup({
   const [result, setResult] = useState<SpanLookupDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [contributing, setContributing] = useState(false);
   const win = useMemo(() => buildWindow(tokens, index), [tokens, index]);
   const sentence = useMemo(() => buildSentence(tokens, index), [tokens, index]);
 
@@ -105,16 +108,27 @@ export function WordPopup({
   }, [win]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Escape closes the contribution dialog first, then the popup
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (contributing) setContributing(false);
+      else onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, contributing]);
+
+  // Show a contribution right after it is sent, without looking the word up again
+  const addContribution = (c: ContributionDto) =>
+    setResult((r) => (r ? { ...r, entry: { ...r.entry, contributions: [...r.entry.contributions, c] } } : r));
 
   const word = result?.entry ?? null;
   const parts = result && result.parts.length > 1 ? result.parts : [];
   const example = word?.examples?.[0];
   const nameLabel = token.name === "person" ? "Tên người" : token.name === "place" ? "Địa danh" : null;
   const shown = word?.kanji || word?.kana || token.base;
+  // Community meanings: pending ones, and approved ones not yet in the official list (approved before the promotion rule)
+  const communityMeanings = word?.contributions.filter((c) => c.kind === "meaning") ?? [];
 
   return (
     <div className="max-h-[75vh] w-[min(320px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-black/5 bg-white p-4 text-left shadow-xl">
@@ -163,6 +177,23 @@ export function WordPopup({
             ))}
           </ul>
 
+          {communityMeanings.length > 0 && (
+            <div className="mt-3 rounded-xl border border-dashed border-black/10 px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Nghĩa cộng đồng góp ý</p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {communityMeanings.slice(0, 3).map((c) => (
+                  <li key={c.id} className="text-xs text-neutral-700">
+                    {c.vi}
+                    <span className="ml-1 text-[10px] text-neutral-400">
+                      · {c.contributor}
+                      {c.status === "PENDING" && <span className="text-amber-600"> · chờ duyệt</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {parts.length > 0 && (
             <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">
               Gồm:{" "}
@@ -183,11 +214,28 @@ export function WordPopup({
             </div>
           )}
 
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <AddToFlashcardButton wordId={word.id} variant="pill" />
+            <button
+              type="button"
+              onClick={() => setContributing(true)}
+              title="Góp ý nghĩa, câu ví dụ hoặc ghi chú cho từ này"
+              className="flex items-center gap-1 rounded-full border border-black/10 px-3 py-1 text-xs text-neutral-600 transition hover:bg-neutral-50"
+            >
+              <Pencil size={12} />
+              Góp ý nghĩa
+            </button>
           </div>
         </>
       )}
+
+      {/* Rendered on body: the popup scrolls and sits in the reader's stacking context */}
+      {contributing &&
+        word &&
+        createPortal(
+          <ContributeDialog word={word} onClose={() => setContributing(false)} onSent={addContribution} />,
+          document.body
+        )}
 
       {!loading && <SentenceGrammar text={sentence.text} start={sentence.start} end={sentence.end} />}
     </div>

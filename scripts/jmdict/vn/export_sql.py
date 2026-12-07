@@ -79,7 +79,8 @@ CREATE TEMP TABLE feed_ids ON COMMIT DROP AS
 UPDATE dict_entries e SET han_viet = f.han_viet, updated_at = now()
     FROM feed_entries f JOIN feed_ids i ON i.id = f.id
     WHERE e.id = f.id AND f.han_viet IS NOT NULL;
-DELETE FROM dict_meanings WHERE entry_id IN (SELECT id FROM feed_ids);
+-- Giữ nghĩa cộng đồng đã duyệt (source = community, idx từ 1000), chỉ thay nghĩa nguồn JMdict
+DELETE FROM dict_meanings WHERE entry_id IN (SELECT id FROM feed_ids) AND source = 'jmdict';
 DELETE FROM dict_examples WHERE entry_id IN (SELECT id FROM feed_ids);
 INSERT INTO dict_meanings (entry_id, idx, meaning)
     SELECT m.entry_id, m.idx, m.meaning FROM feed_meanings m JOIN feed_ids i ON i.id = m.entry_id;

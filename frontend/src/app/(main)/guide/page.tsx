@@ -92,7 +92,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
           audio tiếp tục từ chỗ đang nghe.
         </li>
         <li>Khi luyện, bạn được nghe lại và tua tự do.</li>
-        <li>Sau khi nộp bài, ở màn xem lại từng câu có nút <b>Xem transcript</b> (lời thoại) nếu câu đó đã có.</li>
+        <li>Sau khi nộp bài, ở màn xem lại từng câu có nút <b>Xem transcript</b> (lời thoại) nếu câu đó đã có. Khi luyện theo dạng bài ở chế độ hiện đáp án ngay, transcript hiện luôn cùng đáp án.</li>
         <li>
           Câu chưa có transcript thì có nút <b>Đóng góp transcript</b>. Bạn gõ lại lời thoại, quản trị viên kiểm tra rồi mới hiển thị
           cho mọi người.

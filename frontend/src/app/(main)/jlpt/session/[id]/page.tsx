@@ -193,6 +193,7 @@ function Runner() {
             correct: res.correct,
             correctAnswer: res.correctAnswer,
             explanation: res.explanation,
+            transcript: res.transcript,
           });
         }
       } catch (err) {
@@ -384,6 +385,7 @@ function Runner() {
               splitKey="jlpt:split"
               audioMode={exam ? "exam" : "free"}
               sectionAudio={!!activeBlock?.audioUrl}
+              transcriptOpen
               question={{
                 position: currentQuestion.position,
                 total: questions.length,
@@ -396,6 +398,7 @@ function Runner() {
                 selected: currentQuestion.selected,
                 correctAnswer: currentQuestion.locked ? currentQuestion.correctAnswer : undefined,
                 explanation: currentQuestion.explanation,
+                transcript: currentQuestion.transcript,
                 mondaiNo: currentQuestion.mondaiNo,
                 instructionJa: currentQuestion.instructionJa,
                 instructionVi: currentQuestion.instructionVi,

@@ -125,6 +125,8 @@ export interface QuestionViewDto {
   correct?: boolean;
   correctAnswer?: string;
   explanation?: string;
+  /** Listening script, sent only once the answer is revealed. */
+  transcript?: string;
   /** "問題 N": position of this question's type within its exam block. */
   mondaiNo?: number;
   /** Shared instruction of the question type, shown above the question. */
@@ -154,6 +156,7 @@ export interface AnswerResultDto {
   correct?: boolean;
   correctAnswer?: string;
   explanation?: string;
+  transcript?: string;
 }
 
 export interface SectionScoreDto {

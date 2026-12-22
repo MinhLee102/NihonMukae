@@ -273,7 +273,7 @@ public class PracticeSessionService {
             if (q == null || hidden) {
                 views.add(new QuestionView(a.getPosition(), a.getBlockNo(), true, null, null, null,
                         type == null ? null : type.getSection(), null, null, null, null, a.getSelected(),
-                        a.isLocked(), null, null, null, null, null, null));
+                        a.isLocked(), null, null, null, null, null, null, null));
                 continue;
             }
             if (q.getGroupId() != null) {
@@ -286,7 +286,7 @@ public class PracticeSessionService {
                     q.getAudioUrl(), a.getSelected(), a.isLocked(),
                     reveal ? a.getCorrect() : null, reveal ? q.getCorrect() : null, reveal ? q.getExplanation() : null,
                     mondaiNos.get((int) a.getPosition()), type == null ? null : type.getInstructionJa(),
-                    type == null ? null : type.getInstructionVi()));
+                    type == null ? null : type.getInstructionVi(), reveal ? q.getTranscript() : null));
         }
 
         List<GroupView> groups = groupRepository.findAllById(groupIds).stream()
@@ -352,10 +352,11 @@ public class PracticeSessionService {
             answer.setCorrect(correct);
             answer.setLocked(true);
             answerRepository.save(answer);
-            return new AnswerResult(true, true, correct, question.getCorrect(), question.getExplanation());
+            return new AnswerResult(true, true, correct, question.getCorrect(), question.getExplanation(),
+                    question.getTranscript());
         }
         answerRepository.save(answer);
-        return new AnswerResult(true, false, null, null, null);
+        return new AnswerResult(true, false, null, null, null, null);
     }
 
     // ─── Khối thi ───────────────────────────────────────────────────────

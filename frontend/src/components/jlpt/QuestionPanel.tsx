@@ -22,7 +22,7 @@ export interface PanelQuestion {
   /** Set when the answer may be shown: after submit, or right after answering in instant mode. */
   correctAnswer?: string;
   explanation?: string;
-  /** Listening script, shown on demand after the answer is revealed. */
+  /** Listening script, shown once the answer is revealed. */
   transcript?: string;
   mondaiNo?: number;
   instructionJa?: string;
@@ -32,8 +32,16 @@ export interface PanelQuestion {
 const LETTERS = ["A", "B", "C", "D"];
 
 /** "Xem transcript" button that opens a rounded box under the explanation. Without a script it invites a contribution. */
-function TranscriptBlock({ transcript, onContribute }: { transcript?: string; onContribute?: () => void }) {
-  const [open, setOpen] = useState(false);
+function TranscriptBlock({
+  transcript,
+  onContribute,
+  defaultOpen,
+}: {
+  transcript?: string;
+  onContribute?: () => void;
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   if (!transcript) {
     return onContribute ? (
       <div className="mt-4 flex items-center gap-3 text-xs text-neutral-400">
@@ -185,6 +193,7 @@ export function QuestionPanel({
   footer,
   audioMode = "free",
   sectionAudio = false,
+  transcriptOpen = false,
 }: {
   question: PanelQuestion;
   group?: GroupViewDto;
@@ -204,6 +213,8 @@ export function QuestionPanel({
   audioMode?: AudioMode;
   /** The whole listening section has one recording (player shown above), so no per-question audio is expected. */
   sectionAudio?: boolean;
+  /** Shows the transcript together with the answer instead of behind the button (instant feedback mode). */
+  transcriptOpen?: boolean;
 }) {
   const revealed = question.correctAnswer !== undefined;
   const sectionLabel = question.section ? SECTION_LABELS[question.section].vi : "";
@@ -326,7 +337,12 @@ export function QuestionPanel({
         </div>
       )}
       {revealed && isListening && (
-        <TranscriptBlock key={question.position} transcript={question.transcript} onContribute={onContributeTranscript} />
+        <TranscriptBlock
+          key={question.position}
+          transcript={question.transcript}
+          onContribute={onContributeTranscript}
+          defaultOpen={transcriptOpen}
+        />
       )}
       {revealed && question.selected === undefined && (
         <p className="mt-4 text-xs text-neutral-400">Bạn chưa trả lời câu này.</p>

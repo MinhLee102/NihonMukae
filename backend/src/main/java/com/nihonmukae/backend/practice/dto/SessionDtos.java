@@ -37,14 +37,14 @@ public final class SessionDtos {
 
     /**
      * Câu hỏi gửi cho client. hidden = true với khối chưa bắt đầu hoặc đã đóng (exam): chỉ có số thứ tự và
-     * đáp án đã chọn. Đáp án đúng và giải thích chỉ có khi đã khóa (feedback tức thì) hoặc sau khi nộp.
+     * đáp án đã chọn. Đáp án đúng, giải thích và transcript chỉ có khi đã khóa (feedback tức thì) hoặc sau khi nộp.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record QuestionView(int position, int blockNo, boolean hidden, Long questionId, String typeCode,
                                String typeName, String section, Long groupId, String question, List<String> options,
                                String audioUrl, String selected, boolean locked, Boolean correct,
                                String correctAnswer, String explanation, Integer mondaiNo, String instructionJa,
-                               String instructionVi) {
+                               String instructionVi, String transcript) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -55,7 +55,8 @@ public final class SessionDtos {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record AnswerResult(boolean saved, boolean locked, Boolean correct, String correctAnswer, String explanation) {
+    public record AnswerResult(boolean saved, boolean locked, Boolean correct, String correctAnswer, String explanation,
+                               String transcript) {
     }
 
     public record SessionSummary(UUID id, String mode, int level, String title, String status, Double score,

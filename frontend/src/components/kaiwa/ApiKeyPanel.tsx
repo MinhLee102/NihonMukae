@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
+import { ModelSelect } from "@/components/kaiwa/ModelSelect";
 import { clearApiKey, loadApiKey, saveApiKey } from "@/lib/kaiwa/gemini";
 
 /** Mỗi người dùng tự nhập key Gemini của mình. Key chỉ lưu trong trình duyệt này. */
@@ -88,6 +89,11 @@ export function ApiKeyPanel({ onChange }: { onChange: (key: string) => void }) {
           {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
         </>
       )}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-neutral-500">Model AI. Hết hạn mức thì Kaiwa tự chuyển sang model nhẹ nhất.</span>
+        <ModelSelect detailed />
+      </div>
 
       <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-4 text-neutral-400">
         <ShieldCheck size={13} className="mt-px shrink-0" />

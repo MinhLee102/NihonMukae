@@ -5,7 +5,10 @@ import { Loader2, Mic, MicOff, Send } from "lucide-react";
 import { useSpeechRecognition } from "@/components/kaiwa/useSpeechRecognition";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 import { saveKaiwaSession } from "@/lib/api/kaiwa";
-import { GeminiError, nextReply, summarize, type ChatMessage } from "@/lib/kaiwa/gemini";
+import { CorrectionCard } from "@/components/kaiwa/CorrectionCard";
+import { ModelSelect } from "@/components/kaiwa/ModelSelect";
+import { GeminiError, nextReply, summarize } from "@/lib/kaiwa/gemini";
+import type { ChatMessage } from "@/lib/kaiwa/types";
 
 interface Props {
   apiKey: string;
@@ -16,22 +19,14 @@ interface Props {
 
 function Bubble({ message }: { message: ChatMessage }) {
   const mine = message.role === "user";
-  // Dòng "💡" là phần sửa lỗi của giáo viên, tách ra cho dễ đọc
-  const lines = message.text.split("\n").filter((l) => l.trim() !== "");
-  const notes = mine ? [] : lines.filter((l) => l.trim().startsWith("💡"));
-  const body = mine ? lines : lines.filter((l) => !l.trim().startsWith("💡"));
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`flex flex-col gap-1.5 ${mine ? "items-end" : "items-start"}`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${mine ? "bg-neutral-900 text-white" : "bg-white text-neutral-900 shadow-sm"}`}>
         <p lang="ja" className="whitespace-pre-wrap text-[15px] leading-6">
-          {body.join("\n")}
+          {message.text}
         </p>
-        {notes.map((n, i) => (
-          <p key={i} className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-            {n}
-          </p>
-        ))}
       </div>
+      {message.correction && <CorrectionCard correction={message.correction} said={message.text} />}
     </div>
   );
 }
@@ -55,8 +50,12 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const reply = await nextReply(apiKey, level, topic, history);
-      setMessages([...history, { role: "ai", text: reply }]);
+      const turn = await nextReply(apiKey, level, topic, history);
+      // Phần sửa thuộc về câu người học vừa nói, là tin cuối của history
+      const said = history.map((m, i) =>
+        i === history.length - 1 && m.role === "user" && turn.correction ? { ...m, correction: turn.correction } : m
+      );
+      setMessages([...said, { role: "ai", text: turn.reply, ...(turn.parseFailed ? { parseFailed: true } : {}) }]);
     } catch (err) {
       setFailed("reply");
       setError(err instanceof GeminiError ? err.message : "Có lỗi khi gọi Gemini.");
@@ -132,14 +131,17 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
           <p className="truncate text-sm font-semibold text-neutral-900">{topic}</p>
           <p className="text-[11px] text-neutral-400">N{level} · {userTurns} lượt của bạn</p>
         </div>
-        <button
-          type="button"
-          onClick={end}
-          disabled={ending}
-          className="shrink-0 rounded-full border border-black/10 bg-white px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-50"
-        >
-          {ending ? "Đang tóm tắt..." : "Kết thúc"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <ModelSelect />
+          <button
+            type="button"
+            onClick={end}
+            disabled={ending}
+            className="shrink-0 rounded-full border border-black/10 bg-white px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-50"
+          >
+            {ending ? "Đang tóm tắt..." : "Kết thúc"}
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">

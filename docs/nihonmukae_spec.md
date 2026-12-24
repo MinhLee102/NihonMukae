@@ -31,7 +31,7 @@ Backend chạy trên một VM Azure for Students cỡ 1 GiB RAM (loại B1s), ch
 | Request lên server mỗi phiên | 1 lần lấy profile lúc bắt đầu, 1 lần POST lúc kết thúc. Không gọi server mỗi lượt chat |
 | Kích thước POST kết thúc phiên | Tối đa 32 KB, tối đa 50 sự kiện. Server từ chối nếu vượt |
 | Rate limit | `POST /kaiwa/sessions`: 30 lần/giờ/user, dùng bộ rate limiter Redis sẵn có |
-| Lưu trữ | Giữ tối đa 200 phiên/user như hiện tại. Sự kiện bị xoá theo phiên (`ON DELETE CASCADE`) |
+| Lưu trữ | Giữ tối đa 200 phiên/user. Hiện server từ chối khi đủ 200; đổi thành tự xoá phiên cũ nhất và báo trước cho người dùng, để cơ chế gửi lại ở K7 không bị kẹt. Sự kiện bị xoá theo phiên (`ON DELETE CASCADE`) |
 | LLM | Giữ kiểu BYO key: key Gemini của người dùng nằm trong `localStorage`, chỉ gửi tới `generativelanguage.googleapis.com` |
 | TTS | Web Speech API `speechSynthesis` của trình duyệt. Không lưu audio trên server |
 | STT | Giữ Web Speech API hiện tại (chỉ Chrome/Edge). Trình duyệt khác vẫn gõ phím được |
@@ -76,13 +76,15 @@ Thêm thư viện kịch bản có sẵn vai trò, bối cảnh, mức lịch s�
   - **Công sở (8)**: chào buổi sáng và vài câu xã giao với cấp trên; nhận điện thoại và chuyển máy (取次ぎ); gọi điện hẹn lịch với khách; báo cáo tiến độ (報告); báo lỗi và xin lỗi (相談・謝罪); nhờ đồng nghiệp giúp; phát biểu ý kiến trong họp; xin nghỉ phép hoặc về sớm.
   - **Nói chuyện phiếm (5)**: cuối tuần; ăn trưa và quán xá; thời tiết và mùa; sở thích (game, anime, thể thao); cuộc sống ở Nhật.
   - **Nhập công ty (3)**: mendan với nhân sự về chuẩn bị nhập công ty; tự giới thiệu ngày đầu đào tạo; hỏi về nhà ở và thủ tục ở địa phương.
-- UI `/kaiwa`: bước chọn có 3 tab theo nhóm và 1 tab "Chủ đề tự do". Thẻ kịch bản hiện vai trò, mức lịch sự và nhiệm vụ.
+- **Kịch bản tự tạo**, mở cho mọi người dùng: tạo mới bằng form, hoặc bấm "Tuỳ chỉnh" để sao chép một kịch bản có sẵn rồi sửa. Form gồm tên, bối cảnh, vai của AI, vai của người học, mức lịch sự và 1–3 nhiệm vụ, mỗi ô có giới hạn độ dài. Lưu trong `localStorage`, tối đa 20 kịch bản, không gửi lên server và không chia sẻ cho người khác.
+- UI `/kaiwa`: bước chọn có 3 tab theo nhóm, tab "Của tôi" và tab "Chủ đề tự do". Thẻ kịch bản hiện vai trò, mức lịch sự và nhiệm vụ.
 - Khi đang chat, thanh nhiệm vụ có ô tích. AI đánh dấu nhiệm vụ đã hoàn thành qua trường `goalsDone` trong JSON (K3).
 
 * [ ] Có đủ 16 kịch bản. Unit test kiểm tra mọi kịch bản có đủ trường, `id` không trùng, và có 1–3 nhiệm vụ.
 * [ ] Chọn kịch bản thì AI mở đầu đúng vai và đúng mức lịch sự của kịch bản. Kiểm tra thủ 3 kịch bản, mỗi nhóm một.
 * [ ] Nhiệm vụ được tích khi hoàn thành. Màn hình kết thúc hiện số nhiệm vụ đã xong trên tổng số.
 * [ ] Chế độ chủ đề tự do và gợi ý 3 chủ đề vẫn chạy như cũ.
+* [ ] Tạo, sửa, xoá, sao chép kịch bản tự tạo và giữ được sau khi tải lại trang. Unit test cho validate: thiếu ô, quá dài, quá 20 kịch bản, dữ liệu trong `localStorage` bị hỏng.
 
 ### K2. Mục tiêu luyện tập (Đợt C)
 
@@ -107,9 +109,9 @@ Mỗi lượt AI trả về JSON theo schema (mục Data model) thay vì chữ t
 - Kịch bản mức `keigo`: prompt yêu cầu kiểm tra mức lịch sự ở mọi câu, kể cả câu đúng ngữ pháp.
 
 * [ ] 100% lượt AI trong 3 phiên thử parse được theo schema, hoặc rơi vào nhánh fallback mà không crash.
-* [ ] Unit test cho hàm parse và validate: JSON hợp lệ, thiếu trường, sai kiểu, chuỗi rác.
+* [x] Unit test cho hàm parse và validate: JSON hợp lệ, thiếu trường, sai kiểu, chuỗi rác.
 * [ ] Câu "社長が参ります" trong kịch bản công sở bị bắt lỗi loại `register` (dùng 謙譲語 cho cấp trên bên mình khi nói với người cùng công ty).
-* [ ] Không còn code nào dựa vào việc tách dòng "💡", trừ phần fallback.
+* [x] Không còn code nào dựa vào việc tách dòng "💡", trừ phần fallback.
 
 ### K4. Trợ giúp khi bí (Đợt B)
 
@@ -185,9 +187,9 @@ Màn hình kết thúc liệt kê các lỗi và cụm từ mới, mỗi dòng c
 - Chuỗi dự phòng: gặp 404 thì chuyển model kế. Gặp 429 thì thử model nhẹ hơn một lần, rồi báo hết quota.
 - Ngân sách lịch sử: gửi system prompt cùng 20 tin gần nhất, cắt bớt nếu ước lượng vượt 6.000 token.
 
-* [ ] Đổi model trong cài đặt có hiệu lực ngay ở lượt kế tiếp.
-* [ ] Giả lập 404 và 429 (mock fetch trong test): đi đúng chuỗi dự phòng, thông báo tiếng Việt rõ ràng.
-* [ ] Unit test hàm cắt lịch sử theo ngân sách token.
+* [x] Đổi model trong cài đặt có hiệu lực ngay ở lượt kế tiếp.
+* [x] Giả lập 404 và 429 (mock fetch trong test): đi đúng chuỗi dự phòng, thông báo tiếng Việt rõ ràng.
+* [x] Unit test hàm cắt lịch sử theo ngân sách token.
 
 ### K11. Sự kiện và API đọc sự kiện (Đợt C)
 
@@ -409,7 +411,7 @@ Chia 4 đợt, mỗi đợt là một PR riêng và deploy riêng. Đợt 0 ch�
 
 **Quyết định còn mở**
 
-- [ ] Người dùng khác có dùng được kịch bản công sở và nhập công ty không, hay chỉ bật cho tài khoản của bạn trước? Mặc định: bật cho tất cả, vì không tốn tài nguyên server.
-- [ ] Model Gemini mặc định: agent kiểm tra danh sách model còn trong free tier lúc làm K10. Fairy đang dùng `gemini-3.5-flash-lite`, có thể dùng làm ứng viên.
+- [x] Người dùng khác có dùng được kịch bản công sở và nhập công ty không? Đã chốt: bật cho tất cả, và mọi người tự tạo được kịch bản riêng.
+- [x] Model Gemini mặc định: `gemini-helium`, dự phòng `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`. Cả bốn có free tier theo trang giá của Google ngày 25/12/2026.
 - [ ] Nội dung 16 kịch bản: agent viết nháp, bạn duyệt lại bối cảnh và nhiệm vụ cho sát thực tế công ty Nhật. Có thể hỏi thêm người quen đang làm ở Nhật.
 - [ ] Chế độ "Tự nhiên" có nên cho phép cả tiếng địa phương (ví dụ Kansai) không, nếu nơi bạn sẽ làm việc dùng nhiều?

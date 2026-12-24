@@ -217,12 +217,12 @@ Shiori Personal Companion (gọi tắt là Shiori, hệ thống học tập và 
 
 Lịch sử ôn tập của quá khứ không khôi phục được, nên mỗi ngày chưa có log là một ngày dữ liệu bị mất.
 
-- Bảng `flashcard_review_log`: `id bigserial`, `user_id`, `card_id`, `rating`, `reviewed_at`, `interval_before`, `interval_after`, `ease_before`, `ease_after`. Index `(user_id, reviewed_at)` và `(card_id, reviewed_at)`.
+- Bảng `flashcard_review_log` (V35): `id bigserial`, `user_id`, `card_id` (`ON DELETE SET NULL`, để xoá thẻ không mất lịch sử), `rating`, `reviewed_at`, `interval_before`, `interval_after`, `ease_before`, `ease_after`. Index `(user_id, reviewed_at)` và `(card_id, reviewed_at)`.
 - Ghi trong `FlashcardService.reviewCard`, cùng transaction với cập nhật `flashcard_reviews`.
 - Tuỳ chọn: tính streak từ log thay vì từ `last_reviewed`, để sửa cách tính xấp xỉ hiện tại.
 
-* [ ] Mỗi lần chấm thẻ sinh đúng 1 dòng log. Test kiểm tra cả 4 mức rating và trường hợp ôn thêm thẻ chưa đến hạn.
-* [ ] Transaction lỗi thì không có dòng log mồ côi.
+* [x] Mỗi lần chấm thẻ sinh đúng 1 dòng log. Test kiểm tra cả 4 mức rating và trường hợp ôn thêm thẻ chưa đến hạn.
+* [x] Transaction lỗi thì không có dòng log mồ côi.
 * [ ] Thời gian phản hồi của `POST /flashcard/cards/{id}/review` tăng dưới 10 ms (đo 50 lần trên VM thật).
 
 ### P2. Dữ liệu sẵn sàng đồng bộ (Đợt C)
@@ -297,7 +297,7 @@ Toàn bộ response bọc trong `ApiResponse`. Endpoint có danh sách thì dùn
 
 ## Data model, API và prompt
 
-Mọi thay đổi DB nằm trong một migration Flyway `V34__kaiwa_upgrade.sql`. Phần đọc ghi dùng `NamedParameterJdbcTemplate` như các module khác.
+Mọi thay đổi DB của phần Kaiwa nằm trong một migration Flyway `V36__kaiwa_upgrade.sql` (V34 đã dùng cho nghĩa cộng đồng, V35 cho review log). P2 và P5 ở đợt C có migration riêng. Phần đọc ghi dùng `NamedParameterJdbcTemplate` như các module khác.
 
 **Thay đổi DB**
 
@@ -378,7 +378,7 @@ Giới hạn: `errors` tối đa 5, `newPhrases` tối đa 8.
 Chia 4 đợt, mỗi đợt là một PR riêng và deploy riêng. Đợt 0 chỉ có review log và nên làm ngay. Đợt A đã đủ để luyện tình huống công sở có sửa lỗi kính ngữ. Đợt C phụ thuộc vào hồ sơ lỗ hổng từ Shiori.
 
 1. **Đợt 0, khoảng nửa ngày, làm ngay.** P1 (review log). Mỗi ngày chưa có log là một ngày dữ liệu bị mất.
-2. **Đợt A, khoảng 2–3 ngày.** K10 (model) → K3 (JSON có cấu trúc) → K1 (kịch bản) → K7 (IndexedDB, tóm tắt, POST mở rộng, migration V34, consent `kaiwa_events`).
+2. **Đợt A, khoảng 2–3 ngày.** K10 (model) → K3 (JSON có cấu trúc) → K1 (kịch bản) → K7 (IndexedDB, tóm tắt, POST mở rộng, migration V36, consent `kaiwa_events`).
 3. **Đợt B, khoảng 2–3 ngày.** K5 (TTS, nghe trước) → K4 (gợi ý) → K8 (thêm thẻ) → K9 (deep link Kaiwa) → P3 (hàng đợi ôn chung) → P4 (bộ thẻ có sẵn).
 4. **Đợt C, khoảng 3–4 ngày, làm khi Shiori đã đến Phase 3 (\~04/2027).** P2 (sẵn sàng đồng bộ) → P5 (personal access token) → K11 và P6 (`/ext/v1`) → K2 (mục tiêu từ hồ sơ lỗ hổng) → K6 (phản xạ).
 

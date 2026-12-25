@@ -39,7 +39,7 @@ export function turnSchema(goalIds: string[]) {
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
-function readJson(text: string): Record<string, unknown> | null {
+export function readJson(text: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -49,7 +49,7 @@ function readJson(text: string): Record<string, unknown> | null {
 }
 
 /** undefined: sai cấu trúc. null: không có lỗi. */
-function readCorrection(value: unknown): Correction | null | undefined {
+export function readCorrection(value: unknown): Correction | null | undefined {
   if (value === null || value === undefined) return null;
   if (typeof value !== "object") return undefined;
   const c = value as Record<string, unknown>;

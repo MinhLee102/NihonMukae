@@ -1,6 +1,6 @@
 # Kaiwa
 
-Trình duyệt gọi thẳng Gemini bằng key của người dùng. Server chỉ nhận bản tóm tắt khi kết thúc buổi, không nhận key và không nhận nội dung hội thoại.
+Trình duyệt gọi thẳng Gemini bằng key của người dùng. Server chỉ nhận bản tóm tắt khi kết thúc buổi, không nhận key và không nhận nội dung hội thoại. Hội thoại nằm trong IndexedDB của trình duyệt.
 
 ## Các file
 
@@ -12,6 +12,11 @@ Trình duyệt gọi thẳng Gemini bằng key của người dùng. Server ch�
 | `frontend/src/lib/kaiwa/prompts.ts` | System prompt và phần chữ để tóm tắt |
 | `frontend/src/lib/kaiwa/turn.ts` | Schema mỗi lượt AI, đọc và kiểm tra JSON |
 | `frontend/src/lib/kaiwa/history.ts` | Cắt lịch sử: 20 tin gần nhất, khoảng 6.000 token |
+| `frontend/src/lib/kaiwa/session.ts` | Kiểu một buổi, dữ liệu gửi server, sự kiện, ghép lịch sử, xuất file |
+| `frontend/src/lib/kaiwa/store.ts` | Đọc ghi IndexedDB, khoá buổi đang mở ở tab khác |
+| `frontend/src/lib/kaiwa/summary.ts` | Schema tóm tắt, bản dự phòng, bản chữ cho server |
+| `frontend/src/lib/kaiwa/finish.ts` | Kết thúc buổi và gửi lại khi trước đó gửi lỗi |
+| `backend/.../kaiwa/KaiwaService.java` | Lưu tóm tắt, sự kiện, giới hạn 200 buổi |
 | `frontend/src/lib/kaiwa/gemini.ts` | Gọi API, key, thông báo lỗi |
 | `frontend/src/lib/kaiwa/*.test.ts` | Unit test, chạy bằng `npm test` |
 
@@ -35,6 +40,30 @@ trùng, 1 đến 3 nhiệm vụ và 3 đến 5 cụm từ. Test cũng đếm s�
 
 Kịch bản tự tạo nằm trong `localStorage` (`kaiwa.scenarios`), tối đa 20, không gửi lên server. Riêng **tên** được lưu trên
 server làm chủ đề của buổi, cùng tóm tắt. Mục hỏng bị bỏ qua khi đọc. Đổi bối cảnh hoặc vai thì bỏ cụm từ gợi ý và `opening` của bản gốc.
+
+## Vòng đời một buổi
+
+| Trạng thái trên máy | Nghĩa |
+| --- | --- |
+| `active` | Chưa kết thúc. Lưu sau mỗi tin. Mở lại Kaiwa thì hỏi: Nói tiếp, Tóm tắt, Bỏ qua |
+| `pending` | Đã tóm tắt, chưa gửi được lên server. Tự gửi lại mỗi lần mở Kaiwa |
+| `saved` | Server đã nhận |
+| `skipped` | Người dùng bỏ qua, chỉ còn hội thoại trên máy |
+
+- Database `nihonmukae-kaiwa`, tách theo id tài khoản, tối đa 50 buổi mỗi tài khoản. Buổi `pending` không bị dọn.
+- Mã buổi do trình duyệt sinh, gửi lên là `clientSessionId`. Gửi lại cùng mã thì server trả về buổi đã lưu.
+- Buổi đang chat giữ một Web Lock tên `kaiwa:<id>`, nên tab khác không coi là bỏ dở.
+- Server giữ 200 buổi mỗi tài khoản. Lưu buổi mới khi đã đủ thì xoá hẳn buổi cũ nhất.
+
+## Dữ liệu ở server
+
+- Mọi tài khoản: chủ đề, bản chữ của tóm tắt, trình độ, số lượt, giờ bắt đầu và kết thúc.
+- Chỉ `ADMIN` đã bật đồng ý `kaiwa_events`: thêm mã kịch bản, mức lịch sự, số liệu buổi và bảng `kaiwa_events`
+  (`error`, `struggle`, `goal_done`; tối đa 50 mỗi buổi, 2 KB mỗi sự kiện). Server tự kiểm tra và bỏ qua phần này với
+  người khác. Tắt đồng ý thì xoá hẳn các dữ liệu đó, tóm tắt vẫn còn.
+
+Gửi thêm loại dữ liệu nào cho mọi tài khoản thì phải sửa nội dung đồng ý, tăng phiên bản trong `ConsentController` và cập nhật
+trang Quyền riêng tư.
 
 ## Schema mỗi lượt
 

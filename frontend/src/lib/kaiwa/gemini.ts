@@ -7,6 +7,7 @@
 import { trimHistory } from "@/lib/kaiwa/history";
 import { KAIWA_MODELS, loadModelId, nextModel, type KaiwaModel } from "@/lib/kaiwa/models";
 import { chatSystem, openingFor, transcriptText } from "@/lib/kaiwa/prompts";
+import { SUMMARY_SCHEMA, localSummary, parseSummary, type SessionSummary } from "@/lib/kaiwa/summary";
 import { fallbackTurn, parseTurn, turnSchema } from "@/lib/kaiwa/turn";
 import type { AiTurn, ChatMessage, Talk } from "@/lib/kaiwa/types";
 
@@ -186,8 +187,8 @@ export async function suggestTopics(apiKey: string, level: number): Promise<stri
   throw new GeminiError("Không đọc được gợi ý chủ đề, hãy thử lại.", "other");
 }
 
-/** Tóm tắt buổi nói chuyện để lưu lại. */
-export async function summarize(apiKey: string, talk: Talk, history: ChatMessage[], goalsDone: string[] = []): Promise<string> {
+/** Nhận xét cuối buổi. AI trả sai cấu trúc hai lần thì dùng các lỗi đã sửa trong lúc nói chuyện. */
+export async function summarize(apiKey: string, talk: Talk, history: ChatMessage[], goalsDone: string[] = []): Promise<SessionSummary> {
   const transcript = transcriptText(history).slice(-8000);
   const s = talk.scenario;
   const about = s
@@ -195,17 +196,22 @@ export async function summarize(apiKey: string, talk: Talk, history: ChatMessage
         .map((g) => `${g.textVi} (${goalsDone.includes(g.id) ? "đã xong" : "chưa xong"})`)
         .join("; ")}`
     : `chủ đề: ${talk.topic}`;
-  return generate(apiKey, {
+  const opts: GenerateOptions = {
     system: "Bạn là giáo viên tiếng Nhật, viết nhận xét ngắn gọn bằng tiếng Việt.",
     contents: [
       {
         role: "user",
         parts: [
           {
-            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${talk.level}, ${about}). Hãy viết tóm tắt tối đa 120 từ gồm: nội dung đã nói, 1 đến 3 lỗi hoặc điểm cần cải thiện (kèm câu đúng), và 1 lời khuyên. Không dùng markdown.\n\n${transcript}`,
+            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${talk.level}, ${about}). Hãy nhận xét học viên: nội dung đã nói và điểm làm tốt, các lỗi tiêu biểu, cụm từ đáng học, và một lời khuyên. Chỉ nêu lỗi có thật trong câu của học viên.\n\n${transcript}`,
           },
         ],
       },
     ],
-  });
+    json: SUMMARY_SCHEMA,
+  };
+  const first = parseSummary(await generate(apiKey, opts));
+  if (first) return first;
+  const second = await generate(apiKey, opts).then(parseSummary, () => null);
+  return second ?? localSummary(history, "Không đọc được nhận xét của AI lần này.");
 }

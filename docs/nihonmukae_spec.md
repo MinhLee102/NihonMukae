@@ -153,14 +153,14 @@ Gợi ý được sinh trong cùng lượt trả lời của AI (trường `hint
 ### K7. Lưu phiên và tóm tắt có cấu trúc (Đợt A)
 
 - **Transcript lưu trong IndexedDB** (database `nihonmukae-kaiwa`), tối đa 50 phiên gần nhất. Trang lịch sử có nút xem lại, xoá và xuất file `.txt`. Mỗi lượt được lưu ngay, nên đóng tab giữa chừng không mất.
-- **Tóm tắt cuối phiên** dạng JSON (schema ở mục Data model): `summaryVi`, danh sách lỗi tiêu biểu, cụm từ mới, `goalsDone`, kết quả từng mục tiêu, một lời khuyên.
+- **Tóm tắt cuối phiên** dạng JSON (schema ở mục Data model), bản đầy đủ chỉ lưu trong trình duyệt, server nhận bản chữ: `summaryVi`, danh sách lỗi tiêu biểu, cụm từ mới, `goalsDone`, kết quả từng mục tiêu, một lời khuyên.
 - **POST kết thúc phiên** gửi một lần: phiên (bổ sung `scenario_id`, `register`, `targets`, `stats`) và tối đa 50 sự kiện. Gửi lỗi thì giữ trong IndexedDB và thử lại lần mở trang sau.
-- Phiên bị bỏ dở (đóng tab trước khi kết thúc): lần mở `/kaiwa` sau hỏi "Tóm tắt phiên trước?".
+- Phiên bị bỏ dở (đóng tab trước khi kết thúc): lần mở `/kaiwa` sau hỏi, với ba nút Nói tiếp, Tóm tắt, Bỏ qua.
 
-* [ ] Đóng tab giữa phiên rồi mở lại: transcript còn nguyên, và có lời hỏi tóm tắt.
-* [ ] Tắt mạng lúc bấm kết thúc: dữ liệu được giữ và gửi thành công ở lần mở sau. Không tạo phiên trùng (dùng `client_session_id` UUID để idempotent).
-* [ ] Transcript không bao giờ được gửi lên server. Kiểm tra payload trong tab Network.
-* [ ] Tài khoản thường, hoặc admin chưa bật consent `kaiwa_events`: không gửi sự kiện, chỉ gửi tóm tắt kiểu cũ. Có test server bỏ qua `events` trong cả hai trường hợp.
+* [x] Đóng tab giữa phiên rồi mở lại: transcript còn nguyên, và có lời hỏi tóm tắt.
+* [x] Tắt mạng lúc bấm kết thúc: dữ liệu được giữ và gửi thành công ở lần mở sau. Không tạo phiên trùng (dùng `client_session_id` UUID để idempotent).
+* [x] Transcript không bao giờ được gửi lên server. Kiểm tra payload trong tab Network.
+* [x] Tài khoản thường, hoặc admin chưa bật consent `kaiwa_events`: không gửi sự kiện, chỉ gửi tóm tắt kiểu cũ. Có test server bỏ qua `events` trong cả hai trường hợp.
 
 ### K8. Biến lỗi thành flashcard (Đợt B)
 
@@ -305,9 +305,9 @@ Mọi thay đổi DB của phần Kaiwa nằm trong một migration Flyway `V36_
 
 | Bảng | Thay đổi |
 | --- | --- |
-| `kaiwa_sessions` | Thêm `client_session_id uuid` (unique theo user, dùng cho idempotent), `scenario_id varchar(64)`, `register varchar(16)`, `targets jsonb`, `stats jsonb`, `summary_json jsonb`, `updated_at timestamptz`. Giữ cột `summary` chữ tự do cho các phiên cũ |
+| `kaiwa_sessions` | Thêm `client_session_id uuid` (unique theo user, dùng cho idempotent), `scenario_id varchar(64)`, `register varchar(16)`, `stats jsonb`. Ba cột sau chỉ có dữ liệu của `ADMIN` đã bật consent `kaiwa_events`. Cột `targets` để đợt C. Không lưu `summary_json` ở server. Giữ cột `summary` chữ tự do cho các phiên cũ |
 | `kaiwa_events` (mới) | `id bigserial`, `session_id` FK `ON DELETE CASCADE`, `user_id`, `kind varchar(16)` CHECK thuộc (error, struggle, target\_used, goal\_done), `payload jsonb` (≤ 2 KB), `created_at`. Index `(user_id, created_at, id)` |
-| `weakness_profiles` (mới) | `user_id` PK, `items jsonb` (≤ 50 mục), `source varchar(32)` (manual/shiori), `updated_at` |
+| `weakness_profiles` (mới, để đợt C, không nằm trong V36) | `user_id` PK, `items jsonb` (≤ 50 mục), `source varchar(32)` (manual/shiori), `updated_at` |
 | `user_consents` | Không đổi cấu trúc bảng. Thêm kind `kaiwa_events` (version 1) trong code, kèm nội dung consent riêng |
 
 `stats` gồm: `turns`, `hintUses`, `viFallbacks`, `revealTextCount`, `latencyMedianMs`, `latencyMaxMs`, `goalsDone`, `goalsTotal`, `parseFailures`.

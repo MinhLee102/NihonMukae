@@ -60,6 +60,10 @@ export function KaiwaConsent({ version, onAccepted }: { version: number; onAccep
           Microsoft để đổi thành chữ. Nihon Mukae không nhận âm thanh. Bạn có thể không dùng micro mà chỉ gõ.
         </li>
         <li>
+          <strong>Nội dung hội thoại</strong> được lưu trong trình duyệt này để bạn xem lại, 50 buổi gần nhất. Bạn xoá được bất cứ lúc
+          nào. Nếu dùng máy chung, hãy xoá trước khi rời máy.
+        </li>
+        <li>
           <strong>Chúng tôi chỉ lưu tóm tắt</strong> mỗi buổi (chủ đề, nhận xét, số lượt, thời gian) gắn với tài khoản của bạn.
           Bạn xoá được từng buổi bất cứ lúc nào.
         </li>

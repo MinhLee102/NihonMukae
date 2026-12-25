@@ -1,3 +1,12 @@
+import type { Scenario } from "@/lib/kaiwa/scenarios";
+
+/** Một buổi nói chuyện: theo chủ đề tự do, hoặc theo kịch bản (khi đó topic là tên kịch bản). */
+export interface Talk {
+  level: number;
+  topic: string;
+  scenario?: Scenario;
+}
+
 export const ERROR_TYPES = ["grammar", "vocab", "register", "naturalness"] as const;
 export type ErrorType = (typeof ERROR_TYPES)[number];
 
@@ -22,5 +31,7 @@ export interface ChatMessage {
 export interface AiTurn {
   reply: string;
   correction: Correction | null;
+  /** Mã nhiệm vụ AI cho là người học vừa hoàn thành */
+  goalsDone: string[];
   parseFailed: boolean;
 }

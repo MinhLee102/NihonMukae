@@ -1,7 +1,6 @@
 import { ERROR_TYPES, type AiTurn, type Correction, type ErrorType } from "@/lib/kaiwa/types";
 
-/** Schema mỗi lượt AI, gửi trong responseSchema của Gemini. */
-export const TURN_SCHEMA = {
+const BASE_SCHEMA = {
   type: "OBJECT",
   properties: {
     reply: { type: "STRING", description: "Lời thoại tiếng Nhật, 1 đến 3 câu. Không chứa phần sửa lỗi hay tiếng Việt." },
@@ -20,6 +19,23 @@ export const TURN_SCHEMA = {
   },
   required: ["reply", "correction"],
 };
+
+/** Schema mỗi lượt AI, gửi trong responseSchema của Gemini. Chỉ kịch bản có nhiệm vụ mới có goalsDone. */
+export function turnSchema(goalIds: string[]) {
+  if (goalIds.length === 0) return BASE_SCHEMA;
+  return {
+    ...BASE_SCHEMA,
+    properties: {
+      ...BASE_SCHEMA.properties,
+      goalsDone: {
+        type: "ARRAY",
+        description: "Mã các nhiệm vụ học viên đã hoàn thành tính tới câu gần nhất. Không có thì để mảng rỗng.",
+        items: { type: "STRING", enum: goalIds },
+      },
+    },
+    required: [...BASE_SCHEMA.required, "goalsDone"],
+  };
+}
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
@@ -49,19 +65,23 @@ function readCorrection(value: unknown): Correction | null | undefined {
   };
 }
 
-/** Đọc một lượt AI theo schema. Trả null khi JSON hỏng, thiếu trường hoặc sai kiểu. */
-export function parseTurn(text: string): AiTurn | null {
+/**
+ * Đọc một lượt AI theo schema. Trả null khi JSON hỏng, thiếu trường hoặc sai kiểu.
+ * goalsDone sai thì chỉ bỏ qua, không đáng để gọi lại; chỉ nhận mã có trong goalIds.
+ */
+export function parseTurn(text: string, goalIds: string[] = []): AiTurn | null {
   const data = readJson(text);
   if (!data || !isText(data.reply)) return null;
   const correction = readCorrection(data.correction);
   if (correction === undefined) return null;
-  return { reply: data.reply.trim(), correction, parseFailed: false };
+  const done: unknown[] = Array.isArray(data.goalsDone) ? data.goalsDone : [];
+  return { reply: data.reply.trim(), correction, goalsDone: goalIds.filter((id) => done.includes(id)), parseFailed: false };
 }
 
 /** Phương án cuối khi thử lại vẫn sai schema: giữ câu trả lời nếu đọc được, không thì hiện nguyên văn. */
 export function fallbackTurn(text: string): AiTurn {
   const reply = readJson(text)?.reply;
-  return { reply: isText(reply) ? reply.trim() : text.trim(), correction: null, parseFailed: true };
+  return { reply: isText(reply) ? reply.trim() : text.trim(), correction: null, goalsDone: [], parseFailed: true };
 }
 
 /** Câu không có chữ Nhật nào: học viên viết tiếng Việt vì chưa biết nói, nên phần sửa là gợi ý cách nói chứ không phải lỗi. */

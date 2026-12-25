@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("parseTurn", () => {
   it("đọc JSON hợp lệ, có và không có lỗi", () => {
-    expect(parseTurn(JSON.stringify({ reply: " はい。 ", correction: fix }))).toEqual({ reply: "はい。", correction: fix, parseFailed: false });
+    expect(parseTurn(JSON.stringify({ reply: " はい。 ", correction: fix }))).toEqual({ reply: "はい。", correction: fix, goalsDone: [], parseFailed: false });
     expect(parseTurn('{"reply":"はい。","correction":null}')?.correction).toBeNull();
     expect(parseTurn('```json\n{"reply":"はい。","correction":null}\n```')?.reply).toBe("はい。");
   });
@@ -47,8 +47,8 @@ describe("parseTurn", () => {
 
 describe("fallbackTurn", () => {
   it("giữ câu trả lời nếu đọc được, không thì hiện nguyên văn", () => {
-    expect(fallbackTurn('{"reply":"はい","correction":"sai"}')).toEqual({ reply: "はい", correction: null, parseFailed: true });
-    expect(fallbackTurn(" こんにちは ")).toEqual({ reply: "こんにちは", correction: null, parseFailed: true });
+    expect(fallbackTurn('{"reply":"はい","correction":"sai"}')).toEqual({ reply: "はい", correction: null, goalsDone: [], parseFailed: true });
+    expect(fallbackTurn(" こんにちは ")).toEqual({ reply: "こんにちは", correction: null, goalsDone: [], parseFailed: true });
   });
 });
 
@@ -113,7 +113,7 @@ describe("nextReply", () => {
     });
     return calls;
   }
-  const say = (history: ChatMessage[] = [{ role: "user", text: "こんにちは" }]) => nextReply("test-key", 3, "chào hỏi", history);
+  const say = (history: ChatMessage[] = [{ role: "user", text: "こんにちは" }]) => nextReply("test-key", { level: 3, topic: "chào hỏi" }, history);
 
   it("gửi schema, key chỉ nằm trong header", async () => {
     const calls = mockFetch(good);
@@ -161,7 +161,7 @@ describe("nextReply", () => {
     mockFetch(ok("rác"), good);
     expect((await say()).parseFailed).toBe(false);
     const calls = mockFetch(ok("rác 1"), ok("rác 2"));
-    expect(await say()).toEqual({ reply: "rác 2", correction: null, parseFailed: true });
+    expect(await say()).toEqual({ reply: "rác 2", correction: null, goalsDone: [], parseFailed: true });
     expect(calls).toHaveLength(2);
   });
   it("lần thử lại bị lỗi thì vẫn dùng câu trả lời đầu", async () => {
@@ -182,7 +182,7 @@ describe("nextReply", () => {
 
 describe("prompt", () => {
   it("có chủ đề, trình độ và luật kiểm tra mức lịch sự", () => {
-    const p = chatSystem(2, "xin nghỉ phép");
+    const p = chatSystem({ level: 2, topic: "xin nghỉ phép" });
     for (const s of ["xin nghỉ phép", "N2", "尊敬語", "謙譲語", "register"]) expect(p).toContain(s);
     expect(p).not.toContain("💡");
   });

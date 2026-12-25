@@ -7,12 +7,18 @@ import { RequireAuth } from "@/components/flashcard/RequireAuth";
 import { ApiKeyPanel } from "@/components/kaiwa/ApiKeyPanel";
 import { ChatView } from "@/components/kaiwa/ChatView";
 import { KaiwaConsent } from "@/components/kaiwa/KaiwaConsent";
+import { ScenarioPicker } from "@/components/kaiwa/ScenarioPicker";
 import { getConsent, withdrawConsent, type ConsentStatus } from "@/lib/api/consent";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 import { deleteKaiwaSession, listKaiwaSessions, type KaiwaSessionDto } from "@/lib/api/kaiwa";
 import { GeminiError, clearApiKey, suggestTopics } from "@/lib/kaiwa/gemini";
+import { GROUP_LABEL, type Scenario, type ScenarioGroup } from "@/lib/kaiwa/scenarios";
+import type { Talk } from "@/lib/kaiwa/types";
 
 const LEVELS = [5, 4, 3, 2, 1];
+/** "free" là chủ đề tự do, còn lại là nhóm kịch bản */
+type Tab = ScenarioGroup | "free";
+const TABS: Tab[] = ["business", "zatsudan", "onboarding", "custom", "free"];
 
 function KaiwaHome() {
   const [apiKey, setApiKey] = useState("");
@@ -21,7 +27,9 @@ function KaiwaHome() {
   const [topics, setTopics] = useState<string[]>([]);
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [chat, setChat] = useState<{ level: number; topic: string } | null>(null);
+  const [chat, setChat] = useState<Talk | null>(null);
+  const [tab, setTab] = useState<Tab>("business");
+  const [scenario, setScenario] = useState<Scenario | null>(null);
   const [history, setHistory] = useState<KaiwaSessionDto[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [consent, setConsent] = useState<ConsentStatus | null>(null);
@@ -78,8 +86,7 @@ function KaiwaHome() {
     return (
       <ChatView
         apiKey={apiKey}
-        level={chat.level}
-        topic={chat.topic}
+        talk={chat}
         onExit={() => {
           setChat(null);
           setTopics([]);
@@ -89,7 +96,9 @@ function KaiwaHome() {
     );
   }
 
-  const canStart = apiKey !== "" && topic.trim() !== "";
+  const free = tab === "free";
+  const canStart = apiKey !== "" && (free ? topic.trim() !== "" : scenario !== null);
+  const start = () => setChat(free || !scenario ? { level, topic: topic.trim() } : { level, topic: scenario.titleVi, scenario });
 
   if (consentError) return <p className="py-20 text-center text-sm text-red-600">{consentError}</p>;
   if (!consent) return <p className="py-20 text-center text-sm text-neutral-400">Đang tải...</p>;
@@ -102,7 +111,7 @@ function KaiwaHome() {
         </p>
         <h1 className="mt-3 text-3xl font-semibold text-neutral-900">Kaiwa</h1>
         <p className="mt-2 text-sm text-neutral-400">
-          Trò chuyện bằng tiếng Nhật với giáo viên AI. Bạn nói hoặc gõ, giáo viên trả lời và nhẹ nhàng sửa lỗi bằng tiếng Việt.
+          Luyện hội thoại tiếng Nhật với AI theo tình huống thật hoặc chủ đề bạn chọn. Bạn nói hoặc gõ, AI trả lời và nhẹ nhàng sửa lỗi bằng tiếng Việt.
         </p>
       </div>
 
@@ -132,50 +141,75 @@ function KaiwaHome() {
             ))}
           </div>
 
-          <p className="mb-3 mt-6 text-xs font-semibold text-neutral-900">2. Chủ đề</p>
-          <input
-            value={topic}
-            maxLength={150}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="Nhập chủ đề, ví dụ: đặt món ở nhà hàng"
-            aria-label="Chủ đề"
-            className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-black/40"
-          />
-          <button
-            type="button"
-            onClick={suggest}
-            disabled={!apiKey || suggesting}
-            className="mt-3 flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-40"
-          >
-            {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-            Gợi ý 3 chủ đề cho N{level}
-          </button>
-          {topics.length > 0 && (
-            <div className="mt-3 flex flex-col gap-2">
-              {topics.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTopic(t)}
-                  className={`rounded-xl border px-4 py-2.5 text-left text-sm transition ${
-                    topic === t ? "border-neutral-900 bg-[#F5F3EE]" : "border-black/10 hover:border-black/30"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+          <p className="mb-3 mt-6 text-xs font-semibold text-neutral-900">2. Tình huống</p>
+          <div role="tablist" aria-label="Loại tình huống" className="mb-3 flex flex-wrap gap-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => {
+                  setTab(t);
+                  setScenario(null);
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs transition ${
+                  tab === t ? "bg-neutral-900 text-white" : "border border-black/10 text-neutral-600 hover:border-black/30"
+                }`}
+              >
+                {t === "free" ? "Chủ đề tự do" : GROUP_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          {tab !== "free" ? (
+            <ScenarioPicker group={tab} level={level} selected={scenario} onSelect={setScenario} onCustomised={() => setTab("custom")} />
+          ) : (
+            <>
+              <input
+                value={topic}
+                maxLength={150}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Nhập chủ đề, ví dụ: đặt món ở nhà hàng"
+                aria-label="Chủ đề"
+                className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-black/40"
+              />
+              <button
+                type="button"
+                onClick={suggest}
+                disabled={!apiKey || suggesting}
+                className="mt-3 flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-40"
+              >
+                {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                Gợi ý 3 chủ đề cho N{level}
+              </button>
+              {topics.length > 0 && (
+                <div className="mt-3 flex flex-col gap-2">
+                  {topics.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTopic(t)}
+                      className={`rounded-xl border px-4 py-2.5 text-left text-sm transition ${
+                        topic === t ? "border-neutral-900 bg-[#F5F3EE]" : "border-black/10 hover:border-black/30"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
 
           <button
             type="button"
-            onClick={() => setChat({ level, topic: topic.trim() })}
+            onClick={start}
             disabled={!canStart}
             className="mt-6 w-full rounded-full bg-neutral-900 py-3 text-sm font-medium text-white transition disabled:opacity-40"
           >
-            {apiKey ? "Bắt đầu hội thoại" : "Nhập key Gemini để bắt đầu"}
+            {!apiKey ? "Nhập key Gemini để bắt đầu" : canStart ? "Bắt đầu hội thoại" : free ? "Nhập chủ đề để bắt đầu" : "Chọn kịch bản để bắt đầu"}
           </button>
         </div>
 

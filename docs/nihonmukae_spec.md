@@ -76,15 +76,15 @@ Thêm thư viện kịch bản có sẵn vai trò, bối cảnh, mức lịch s�
   - **Công sở (8)**: chào buổi sáng và vài câu xã giao với cấp trên; nhận điện thoại và chuyển máy (取次ぎ); gọi điện hẹn lịch với khách; báo cáo tiến độ (報告); báo lỗi và xin lỗi (相談・謝罪); nhờ đồng nghiệp giúp; phát biểu ý kiến trong họp; xin nghỉ phép hoặc về sớm.
   - **Nói chuyện phiếm (5)**: cuối tuần; ăn trưa và quán xá; thời tiết và mùa; sở thích (game, anime, thể thao); cuộc sống ở Nhật.
   - **Nhập công ty (3)**: mendan với nhân sự về chuẩn bị nhập công ty; tự giới thiệu ngày đầu đào tạo; hỏi về nhà ở và thủ tục ở địa phương.
-- **Kịch bản tự tạo**, mở cho mọi người dùng: tạo mới bằng form, hoặc bấm "Tuỳ chỉnh" để sao chép một kịch bản có sẵn rồi sửa. Form gồm tên, bối cảnh, vai của AI, vai của người học, mức lịch sự và 1–3 nhiệm vụ, mỗi ô có giới hạn độ dài. Lưu trong `localStorage`, tối đa 20 kịch bản, không gửi lên server và không chia sẻ cho người khác.
+- **Kịch bản tự tạo**, mở cho mọi người dùng: tạo mới bằng form, hoặc bấm "Tuỳ chỉnh" để sao chép một kịch bản có sẵn rồi sửa. Form gồm tên, bối cảnh, vai của AI, vai của người học, mức lịch sự và 1–3 nhiệm vụ, mỗi ô có giới hạn độ dài. Lưu trong `localStorage`, tối đa 20 kịch bản, không gửi lên server và không chia sẻ cho người khác. Riêng tên kịch bản được lưu trên server làm chủ đề của buổi, cùng tóm tắt, và form có ghi rõ điều này.
 - UI `/kaiwa`: bước chọn có 3 tab theo nhóm, tab "Của tôi" và tab "Chủ đề tự do". Thẻ kịch bản hiện vai trò, mức lịch sự và nhiệm vụ.
 - Khi đang chat, thanh nhiệm vụ có ô tích. AI đánh dấu nhiệm vụ đã hoàn thành qua trường `goalsDone` trong JSON (K3).
 
-* [ ] Có đủ 16 kịch bản. Unit test kiểm tra mọi kịch bản có đủ trường, `id` không trùng, và có 1–3 nhiệm vụ.
+* [x] Có đủ 16 kịch bản. Unit test kiểm tra mọi kịch bản có đủ trường, `id` không trùng, và có 1–3 nhiệm vụ.
 * [ ] Chọn kịch bản thì AI mở đầu đúng vai và đúng mức lịch sự của kịch bản. Kiểm tra thủ 3 kịch bản, mỗi nhóm một.
-* [ ] Nhiệm vụ được tích khi hoàn thành. Màn hình kết thúc hiện số nhiệm vụ đã xong trên tổng số.
-* [ ] Chế độ chủ đề tự do và gợi ý 3 chủ đề vẫn chạy như cũ.
-* [ ] Tạo, sửa, xoá, sao chép kịch bản tự tạo và giữ được sau khi tải lại trang. Unit test cho validate: thiếu ô, quá dài, quá 20 kịch bản, dữ liệu trong `localStorage` bị hỏng.
+* [x] Nhiệm vụ được tích khi hoàn thành. Màn hình kết thúc hiện số nhiệm vụ đã xong trên tổng số.
+* [x] Chế độ chủ đề tự do và gợi ý 3 chủ đề vẫn chạy như cũ.
+* [x] Tạo, sửa, xoá, sao chép kịch bản tự tạo và giữ được sau khi tải lại trang. Unit test cho validate: thiếu ô, quá dài, quá 20 kịch bản, dữ liệu trong `localStorage` bị hỏng.
 
 ### K2. Mục tiêu luyện tập (Đợt C)
 

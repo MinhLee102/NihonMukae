@@ -6,9 +6,9 @@
 
 import { trimHistory } from "@/lib/kaiwa/history";
 import { KAIWA_MODELS, loadModelId, nextModel, type KaiwaModel } from "@/lib/kaiwa/models";
-import { OPENING, chatSystem, transcriptText } from "@/lib/kaiwa/prompts";
-import { TURN_SCHEMA, fallbackTurn, parseTurn } from "@/lib/kaiwa/turn";
-import type { AiTurn, ChatMessage } from "@/lib/kaiwa/types";
+import { chatSystem, openingFor, transcriptText } from "@/lib/kaiwa/prompts";
+import { fallbackTurn, parseTurn, turnSchema } from "@/lib/kaiwa/turn";
+import type { AiTurn, ChatMessage, Talk } from "@/lib/kaiwa/types";
 
 const KEY_STORAGE = "kaiwa.geminiKey";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -138,26 +138,27 @@ function readText(data: {
   return text;
 }
 
-function toContents(history: ChatMessage[], system: string): Content[] {
+function toContents(history: ChatMessage[], system: string, opening: string): Content[] {
   let recent = trimHistory(history, system);
   // Lịch sử gửi đi phải bắt đầu bằng lượt của người dùng: đã cắt bớt thì bỏ câu AI ở đầu, còn đủ thì thêm lại lời mở đầu
   const cut = recent.length < history.length;
   if (cut && recent.length > 1 && recent[0].role === "ai") recent = recent.slice(1);
   const contents: Content[] = recent.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
-  if (contents[0]?.role !== "user") contents.unshift({ role: "user", parts: [{ text: OPENING }] });
+  if (contents[0]?.role !== "user") contents.unshift({ role: "user", parts: [{ text: opening }] });
   return contents;
 }
 
 /** Câu mở đầu của AI (history rỗng) hoặc câu trả lời kèm phần sửa lỗi cho lượt vừa nói. */
-export async function nextReply(apiKey: string, level: number, topic: string, history: ChatMessage[]): Promise<AiTurn> {
-  const system = chatSystem(level, topic);
-  const opts = { system, contents: toContents(history, system), json: TURN_SCHEMA };
+export async function nextReply(apiKey: string, talk: Talk, history: ChatMessage[]): Promise<AiTurn> {
+  const system = chatSystem(talk);
+  const goalIds = talk.scenario?.goals.map((g) => g.id) ?? [];
+  const opts = { system, contents: toContents(history, system, openingFor(talk)), json: turnSchema(goalIds) };
   const first = await generate(apiKey, opts);
-  const turn = parseTurn(first);
+  const turn = parseTurn(first, goalIds);
   if (turn) return turn;
   // Sai schema: thử lại đúng một lần. Lần thử lại lỗi mạng hay hết hạn mức thì vẫn dùng câu trả lời đầu
   const second = await generate(apiKey, opts).catch(() => first);
-  return parseTurn(second) ?? fallbackTurn(second);
+  return parseTurn(second, goalIds) ?? fallbackTurn(second);
 }
 
 /** 3 chủ đề gợi ý hợp trình độ. */
@@ -186,8 +187,14 @@ export async function suggestTopics(apiKey: string, level: number): Promise<stri
 }
 
 /** Tóm tắt buổi nói chuyện để lưu lại. */
-export async function summarize(apiKey: string, level: number, topic: string, history: ChatMessage[]): Promise<string> {
+export async function summarize(apiKey: string, talk: Talk, history: ChatMessage[], goalsDone: string[] = []): Promise<string> {
   const transcript = transcriptText(history).slice(-8000);
+  const s = talk.scenario;
+  const about = s
+    ? `kịch bản: ${s.titleVi}, học viên đóng vai ${s.userRole}, AI đóng vai ${s.aiRole}. Nhiệm vụ: ${s.goals
+        .map((g) => `${g.textVi} (${goalsDone.includes(g.id) ? "đã xong" : "chưa xong"})`)
+        .join("; ")}`
+    : `chủ đề: ${talk.topic}`;
   return generate(apiKey, {
     system: "Bạn là giáo viên tiếng Nhật, viết nhận xét ngắn gọn bằng tiếng Việt.",
     contents: [
@@ -195,7 +202,7 @@ export async function summarize(apiKey: string, level: number, topic: string, hi
         role: "user",
         parts: [
           {
-            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${level}, chủ đề: ${topic}). Hãy viết tóm tắt tối đa 120 từ gồm: nội dung đã nói, 1 đến 3 lỗi hoặc điểm cần cải thiện (kèm câu đúng), và 1 lời khuyên. Không dùng markdown.\n\n${transcript}`,
+            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${talk.level}, ${about}). Hãy viết tóm tắt tối đa 120 từ gồm: nội dung đã nói, 1 đến 3 lỗi hoặc điểm cần cải thiện (kèm câu đúng), và 1 lời khuyên. Không dùng markdown.\n\n${transcript}`,
           },
         ],
       },

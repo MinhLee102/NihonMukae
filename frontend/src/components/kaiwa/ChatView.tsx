@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, Send } from "lucide-react";
+import { ChevronDown, Loader2, Mic, MicOff, Send } from "lucide-react";
 import { useSpeechRecognition } from "@/components/kaiwa/useSpeechRecognition";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 import { saveKaiwaSession } from "@/lib/api/kaiwa";
 import { CorrectionCard } from "@/components/kaiwa/CorrectionCard";
+import { GoalList } from "@/components/kaiwa/GoalList";
 import { ModelSelect } from "@/components/kaiwa/ModelSelect";
+import { RegisterBadge } from "@/components/kaiwa/ScenarioPicker";
 import { GeminiError, nextReply, summarize } from "@/lib/kaiwa/gemini";
-import type { ChatMessage } from "@/lib/kaiwa/types";
+import { hasJapanese } from "@/lib/kaiwa/turn";
+import type { ChatMessage, Talk } from "@/lib/kaiwa/types";
 
 interface Props {
   apiKey: string;
-  level: number;
-  topic: string;
+  talk: Talk;
   onExit: () => void;
 }
 
@@ -31,8 +33,11 @@ function Bubble({ message }: { message: ChatMessage }) {
   );
 }
 
-export function ChatView({ apiKey, level, topic, onExit }: Props) {
+export function ChatView({ apiKey, talk, onExit }: Props) {
+  const { level, topic, scenario } = talk;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [goalsDone, setGoalsDone] = useState<string[]>([]);
+  const [showScene, setShowScene] = useState(true);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +55,12 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const turn = await nextReply(apiKey, level, topic, history);
+      const turn = await nextReply(apiKey, talk, history);
+      // Chỉ tính nhiệm vụ khi chính người học vừa nói tiếng Nhật; đã xong thì không mất
+      const last = history[history.length - 1];
+      if (last?.role === "user" && hasJapanese(last.text)) {
+        setGoalsDone((prev) => Array.from(new Set([...prev, ...turn.goalsDone])));
+      }
       // Phần sửa thuộc về câu người học vừa nói, là tin cuối của history
       const said = history.map((m, i) =>
         i === history.length - 1 && m.role === "user" && turn.correction ? { ...m, correction: turn.correction } : m
@@ -94,7 +104,7 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
     setError(null);
     try {
       const text = withSummary
-        ? await summarize(apiKey, level, topic, messages)
+        ? await summarize(apiKey, talk, messages, goalsDone)
         : "Buổi này chưa có tóm tắt (không tạo được nhận xét từ Gemini).";
       await saveKaiwaSession({ level, topic, summary: text, turns: userTurns, startedAt: startedAt.current });
       setSummary(text);
@@ -116,6 +126,14 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
       <div className="mx-auto max-w-2xl rounded-2xl border border-black/5 bg-white p-6">
         <p className="text-[10px] tracking-widest text-neutral-400">TÓM TẮT BUỔI HỘI THOẠI</p>
         <h2 className="mt-2 text-lg font-semibold text-neutral-900">{topic}</h2>
+        {scenario && (
+          <div className="mt-4 rounded-xl bg-[#F5F3EE] px-4 py-3">
+            <p className="mb-1.5 text-xs font-semibold text-neutral-900">
+              Nhiệm vụ: {goalsDone.length}/{scenario.goals.length}
+            </p>
+            <GoalList goals={scenario.goals} done={goalsDone} />
+          </div>
+        )}
         <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{summary}</p>
         <button type="button" onClick={onExit} className="mt-6 rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white">
           Xong
@@ -144,13 +162,56 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
         </div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">
+      {scenario && (
+        <div className="mb-3 rounded-xl border border-black/5 bg-white px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setShowScene((v) => !v)}
+            aria-expanded={showScene}
+            className="flex w-full items-center gap-2 text-left text-xs font-semibold text-neutral-900"
+          >
+            <span className="mr-auto tabular-nums">
+              Nhiệm vụ {goalsDone.length}/{scenario.goals.length}
+            </span>
+            <RegisterBadge register={scenario.register} />
+            <ChevronDown size={14} className={`shrink-0 text-neutral-400 transition ${showScene ? "rotate-180" : ""}`} />
+          </button>
+          {showScene && (
+            <div className="mt-2 max-h-40 overflow-y-auto">
+              <GoalList goals={scenario.goals} done={goalsDone} />
+              {scenario.keyPhrases.length > 0 && (
+                <details className="mt-2 text-xs text-neutral-500">
+                  <summary className="cursor-pointer">Cụm từ nên dùng</summary>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {scenario.keyPhrases.map((p) => (
+                      <li key={p.ja}>
+                        <span lang="ja" className="block text-[13px] text-neutral-900">
+                          {p.ja}
+                        </span>
+                        {p.vi}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <details className="mt-2 text-xs leading-5 text-neutral-500">
+                <summary className="cursor-pointer">Bối cảnh</summary>
+                <p className="mt-1 break-words">{scenario.setting}</p>
+                <p className="break-words">AI: {scenario.aiRole}</p>
+                <p className="break-words">Bạn: {scenario.userRole}</p>
+              </details>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">
         {messages.map((m, i) => (
           <Bubble key={i} message={m} />
         ))}
         {busy && (
           <div className="flex items-center gap-2 text-xs text-neutral-400">
-            <Loader2 size={14} className="animate-spin" /> Giáo viên đang trả lời...
+            <Loader2 size={14} className="animate-spin" /> {scenario ? "AI" : "Giáo viên"} đang trả lời...
           </div>
         )}
         <div ref={bottomRef} />

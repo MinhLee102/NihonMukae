@@ -1,7 +1,6 @@
 'use client';
  
 import { useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { loginRequest } from '@/lib/api/auth';
 import { getAuthErrorMessage } from '@/lib/api/errors';
@@ -20,7 +19,6 @@ export function LoginForm() {
   const setAccessToken = useAuthStore((s) => s.setAccessToken);
   const closeModal = useAuthModalStore((s) => s.close);
   const setMode = useAuthModalStore((s) => s.setMode);
-  const router = useRouter();
  
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -29,8 +27,8 @@ export function LoginForm() {
     try {
       const { accessToken } = await loginRequest({ email, password });
       setAccessToken(accessToken);
+      // Ở lại trang đang mở, để link tới một trang cần đăng nhập vẫn đúng chỗ
       closeModal();
-      router.push('/');
     } catch (err) {
       setError(getAuthErrorMessage(err));
     } finally {

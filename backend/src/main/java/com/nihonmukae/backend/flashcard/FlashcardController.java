@@ -84,6 +84,13 @@ public class FlashcardController {
         return ApiResponse.success(flashcardService.getStudyCards(principal.getId(), id, mode, limit));
     }
 
+    // Hàng đợi ôn chung: thẻ đến hạn của mọi deck, cùng cách xếp ưu tiên với ôn từng deck
+    @GetMapping("/review/study")
+    public ApiResponse<List<CardResponse>> reviewAll(@AuthenticationPrincipal JwtUserPrincipal principal,
+                                                     @RequestParam(value = "limit", required = false) Integer limit) {
+        return ApiResponse.success(flashcardService.getReviewCards(principal.getId(), limit));
+    }
+
     @PostMapping("/cards/{id}/review")
     public ApiResponse<ReviewResultResponse> review(@AuthenticationPrincipal JwtUserPrincipal principal,
                                                     @PathVariable UUID id,

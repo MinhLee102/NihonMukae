@@ -48,6 +48,10 @@ export default function PrivacyPage() {
           Chúng tôi không nhận âm thanh đó. Bạn có thể chỉ gõ chữ.
         </p>
         <p>
+          Câu trả lời của AI được trình duyệt đọc thành tiếng. Nếu bạn dùng một giọng ghi &ldquo;cần mạng&rdquo;, trình duyệt gửi chữ của câu đó
+          tới Google hoặc Microsoft để đọc. Bạn có thể chọn giọng có sẵn trên máy, hoặc tắt tự đọc.
+        </p>
+        <p>
           Về key: chúng tôi không nhận, không lưu và không ghi lại key của bạn; nó chỉ nằm trong trình duyệt và chỉ đi tới Google qua kết
           nối mã hoá. Chúng tôi khuyên dùng key miễn phí (dự án Google AI Studio chưa bật thanh toán) để dù key bị lộ cũng không bị tính
           tiền. Nếu nghi ngờ lộ key, hãy xoá nó tại aistudio.google.com/apikey.

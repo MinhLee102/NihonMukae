@@ -1,0 +1,114 @@
+﻿#reviewed: chưa duyệt
+type,front,back,ref
+custom,〜ちゃう,"〜てしまう: lỡ làm mất, làm hết
+宿題、忘れちゃった。 (Tớ quên mất bài tập rồi.)",
+custom,〜じゃう,"〜でしまう: giống 〜ちゃう, đi với động từ thể て đuôi で
+全部飲んじゃった。 (Tớ uống hết mất rồi.)",
+custom,〜てる,"〜ている: đang làm, đang ở trạng thái
+今、何してる? (Giờ đang làm gì đấy?)",
+custom,〜とく,"〜ておく: làm sẵn, cứ để vậy
+予約しとくね。 (Tớ đặt chỗ trước cho nhé.)",
+custom,〜てく,"〜ていく: làm rồi đi, mang theo
+傘、持ってく? (Có mang ô đi không?)",
+custom,〜なきゃ,"〜なければならない: phải làm
+もう帰らなきゃ。 (Phải về thôi.)",
+custom,〜なくちゃ,"〜なくてはいけない: phải làm
+早く寝なくちゃ。 (Phải ngủ sớm thôi.)",
+custom,〜ないと,"〜ないといけない: phải làm, không thì không ổn
+急がないと。 (Phải nhanh lên.)",
+custom,〜じゃん,"〜じゃないか: đấy thôi, còn gì nữa
+いいじゃん! (Được đấy chứ!)",
+custom,〜っけ,"〜だったかな: hỏi lại điều mình quên
+名前、何だっけ? (Tên là gì ấy nhỉ?)",
+custom,〜って (cuối câu),"〜と言っていた: nghe nói, người ta bảo
+田中、今日来ないって。 (Tanaka bảo hôm nay không đến.)",
+custom,〜って (sau danh từ),"〜は、〜というのは: nói về ai hoặc cái gì
+納豆って、おいしい? (Natto ấy, có ngon không?)",
+custom,っていうか,"というより: đúng hơn là, mà này (đổi chủ đề)
+眠いっていうか、疲れた。 (Không hẳn buồn ngủ, mà là mệt.)",
+custom,てか,"っていうか: dạng rút gọn hơn, hay dùng để đổi chủ đề
+てか、もう10時じゃん。 (Mà này, 10 giờ rồi đấy.)",
+custom,〜の? (cuối câu hỏi),"〜のですか: hỏi để biết thêm lý do, tình hình
+もう帰るの? (Về rồi à?)",
+custom,〜かな,"〜だろうか: không biết có... không nhỉ
+明日、晴れるかな。 (Mai có nắng không nhỉ?)",
+custom,〜かも,"〜かもしれない: có lẽ
+それ、いいかも。 (Cái đó có khi hay đấy.)",
+custom,〜し,"〜から (nêu lý do nhẹ): vì, với lại
+もう遅いし、帰ろう。 (Muộn rồi, về thôi.)",
+custom,〜っぽい,"〜のようだ、〜の感じがする: có vẻ, kiểu như
+風邪っぽい。 (Hình như bị cảm.)",
+custom,〜みたいな,"〜というような感じ: kiểu như là
+もう知らない、みたいな。 (Kiểu như là ""kệ luôn"" ấy.)",
+custom,〜とか,"〜など: nào là, chẳng hạn (nói cho nhẹ)
+映画とか行かない? (Đi xem phim hay gì đó không?)",
+custom,〜たら?,"〜たらどうですか: thử... xem sao (gợi ý)
+先生に聞いたら? (Thử hỏi thầy xem?)",
+custom,〜もん,"〜ものだから: tại vì (hơi nhõng nhẽo)
+だって、知らなかったもん。 (Tại tớ có biết đâu.)",
+custom,〜けど… (bỏ lửng),"〜けれども: nói nhẹ đi, chờ người kia hiểu ý
+ちょっと聞きたいんだけど… (Tớ muốn hỏi chút...)",
+custom,寒っ!,"寒い!: bỏ い khi thốt lên
+うわ、寒っ! (Ôi, lạnh quá!)",
+custom,わかんない,"わからない: không biết, không hiểu (ら đổi thành ん)
+全然わかんない。 (Chẳng hiểu gì cả.)",
+custom,こないだ,"この間: hôm nọ
+こないだ、京都に行ったよ。 (Hôm nọ tớ đi Kyoto đấy.)",
+custom,あんま,"あまり: không... lắm
+あんま好きじゃない。 (Tớ không thích lắm.)",
+custom,やっぱ,"やはり、やっぱり: quả nhiên, rốt cuộc vẫn
+やっぱ、やめとく。 (Thôi, rốt cuộc tớ không làm nữa.)",
+custom,そっか,"そうか: ra là vậy
+そっか、大変だったね。 (Ra vậy, vất vả nhỉ.)",
+custom,やばい,"gay go, hoặc tuyệt vời, tuỳ giọng và tình huống
+このケーキ、やばい! (Cái bánh này đỉnh quá!)",
+custom,マジ?,"本当に?: thật á?
+え、マジ? (Hả, thật á?)",
+custom,めっちゃ,"とても: rất, cực kỳ
+めっちゃおいしい。 (Ngon cực.)",
+custom,超〜,"とても: siêu, cực kỳ (đứng trước tính từ)
+超眠い。 (Buồn ngủ kinh khủng.)",
+custom,ウケる,"おもしろい: buồn cười quá
+何それ、ウケる。 (Cái gì thế, buồn cười quá.)",
+custom,だるい,"体が重い、面倒だ: uể oải, ngại làm
+今日、なんかだるい。 (Hôm nay người cứ uể oải.)",
+custom,ぶっちゃけ,"正直に言うと: nói thẳng ra thì
+ぶっちゃけ、行きたくない。 (Nói thẳng là tớ không muốn đi.)",
+custom,なんか (từ đệm),"何だか: kiểu, sao đó (câu giờ, nói cho mềm)
+なんか、変じゃない? (Kiểu gì ấy, lạ lạ không?)",
+custom,えっと,"ờ thì, để xem (câu giờ khi đang nghĩ)
+えっと、どこだっけ。 (Ờ, ở đâu ấy nhỉ.)",
+custom,まあ,"thì cũng, tạm (nói giảm)
+まあ、いいけど。 (Ừ thì cũng được.)",
+custom,ほら,"này, thấy chưa (gợi cho người kia nhớ hoặc nhìn)
+ほら、あの人だよ。 (Này, người đó đó.)",
+custom,しょうがない,"仕方がない: đành chịu thôi
+雨だし、しょうがないね。 (Mưa mà, đành chịu thôi.)",
+custom,大丈夫 (khi được mời),"いいえ、いりません: thôi, không cần đâu (từ chối nhẹ)
+あ、大丈夫。 (À, thôi không cần đâu.)",
+custom,ちょっと… (khi được rủ),"都合が悪いです: từ chối khéo, không nói lý do
+土曜は、ちょっと… (Thứ bảy thì hơi...)",
+custom,〜すぎ,"〜すぎる: quá mức
+それ、食べすぎ! (Ăn nhiều quá đấy!)",
+custom,へえ (あいづち),"ồ, thế à (ngạc nhiên, thấy thú vị)
+へえ、知らなかった。 (Ồ, tớ không biết đấy.)",
+custom,そうなんだ (あいづち),"そうなんですか: ra thế (vừa biết điều mới)
+そうなんだ。いつから? (Ra thế. Từ bao giờ?)",
+custom,だよね (あいづち),"そうですよね: đúng không, tớ cũng nghĩ vậy
+だよね、高いよね。 (Đúng không, đắt nhỉ.)",
+custom,たしかに (あいづち),"その通りです: đúng thật, công nhận
+たしかに。それは困るね。 (Công nhận. Thế thì gay nhỉ.)",
+custom,それな (あいづち),"本当にそうだ: chuẩn luôn (giới trẻ dùng)
+「月曜だるい。」「それな。」 (""Thứ hai chán ghê."" ""Chuẩn luôn."")",
+custom,なるほどね (あいづち),"なるほど: à ra vậy, hiểu rồi
+なるほどね、そういうことか。 (À ra vậy, thì ra là thế.)",
+custom,うそ! (あいづち),"信じられない!: không thể nào! (không phải bảo người kia nói dối)
+うそ! 結婚したの? (Không thể nào! Cưới rồi á?)",
+custom,ふーん (あいづち),"ừm, thế à (dễ nghe như không quan tâm, nên cẩn thận)
+ふーん、そうなんだ。 (Ừm, thế à.)",
+custom,うんうん (あいづち),"はい、はい: ừ ừ (đang nghe đây, kể tiếp đi)
+うんうん、それで? (Ừ ừ, rồi sao nữa?)",
+custom,おつかれ,"お疲れ様です: vất vả rồi, chào khi xong việc
+おつかれ! また明日ね。 (Vất vả rồi! Mai gặp nhé.)",
+custom,じゃあね,"さようなら: chào nhé (với bạn bè)
+じゃあね、またLINEする。 (Chào nhé, tớ nhắn LINE sau.)",

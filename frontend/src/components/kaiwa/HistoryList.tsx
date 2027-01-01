@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, Trash2 } from "lucide-react";
 import { Bubble } from "@/components/kaiwa/Bubble";
-import { SessionSummaryView } from "@/components/kaiwa/SessionSummaryView";
+import { SummaryWithCards } from "@/components/kaiwa/SummaryWithCards";
 import { MAX_SERVER_SESSIONS, exportText, type HistoryItem, type StoredSession } from "@/lib/kaiwa/session";
 
 const PAGE = 20;
@@ -69,7 +69,7 @@ export function HistoryList({
               {open === item.key && (
                 <div className="mt-3 space-y-4">
                   {local?.summary ? (
-                    <SessionSummaryView session={local} />
+                    <SummaryWithCards session={local} />
                   ) : (
                     server && <p className="whitespace-pre-wrap text-xs leading-5 text-neutral-600">{server.summary}</p>
                   )}

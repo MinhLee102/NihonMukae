@@ -76,7 +76,7 @@ class KaiwaSessionTest {
 
     private static SaveRequest request(UUID clientId, List<Event> events) {
         return new SaveRequest(clientId, 3, "Báo lỗi", "Tóm tắt", 4, T0, T0.plusMinutes(9),
-                "mistake-apology", "keigo", new Stats(4, 1, 2, 3, 0), events);
+                "mistake-apology", "keigo", new Stats(4, 2, 1, 1, 2, 3, 0), events);
     }
 
     private int events() {
@@ -108,6 +108,8 @@ class KaiwaSessionTest {
         assertEquals("mistake-apology", row.get("scenario_id"));
         assertEquals("keigo", row.get("register"));
         assertTrue(row.get("stats").toString().contains("\"goalsTotal\": 3"));
+        assertTrue(row.get("stats").toString().contains("\"hintUses\": 2"));
+        assertTrue(row.get("stats").toString().contains("\"revealTextCount\": 1"));
         assertEquals(2, events());
         assertEquals("社長が参ります", jdbc.queryForObject(
                 "SELECT payload->>'original' FROM kaiwa_events WHERE session_id = ? AND kind = 'error'", String.class, s.id()));

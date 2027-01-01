@@ -1,4 +1,4 @@
-import { SessionSummaryView } from "@/components/kaiwa/SessionSummaryView";
+import { SummaryWithCards } from "@/components/kaiwa/SummaryWithCards";
 import type { FinishResult } from "@/lib/kaiwa/finish";
 
 /** Màn hình kết thúc buổi. */
@@ -13,7 +13,7 @@ export function SessionResult({ result, onDone }: { result: FinishResult; onDone
           Chưa gửi được tóm tắt lên tài khoản của bạn. Tóm tắt đã được giữ trên máy này và sẽ tự gửi lại khi bạn mở Kaiwa lần sau.
         </p>
       )}
-      <SessionSummaryView session={session} />
+      <SummaryWithCards session={session} />
       <button type="button" onClick={onDone} className="mt-6 rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white">
         Xong
       </button>

@@ -57,25 +57,37 @@ export function toPrune(sessions: StoredSession[], keep = MAX_STORED): string[] 
 
 const clip = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, MAX_FIELD);
 
-/** Chi tiết buổi cho Shiori: nhiệm vụ đã xong, lỗi, và các câu phải nói bằng tiếng Việt. */
+/** Số lượt đã mở gợi ý và số lần bấm hiện chữ trong chế độ nghe trước. */
+export const helpOf = (messages: ChatMessage[]) => ({
+  hintUses: messages.filter((m) => m.hintLevel).length,
+  revealTextCount: messages.filter((m) => m.listen === "revealed").length,
+  /** Số câu của AI đến khi đang bật nghe trước */
+  listened: messages.filter((m) => m.listen).length,
+});
+
+/** Chi tiết buổi cho Shiori: nhiệm vụ đã xong, lỗi, các lượt phải mở gợi ý hoặc nói bằng tiếng Việt. */
 export function buildEvents(s: StoredSession): KaiwaEvent[] {
   const goals: KaiwaEvent[] = Object.entries(s.goalTurns).map(([goalId, turn]) => ({ kind: "goal_done", payload: { turn, goalId } }));
   const errors: KaiwaEvent[] = [];
   const struggles: KaiwaEvent[] = [];
-  s.messages
-    .filter((m) => m.role === "user")
-    .forEach((m, i) => {
-      const turn = i + 1;
-      if (!hasJapanese(m.text)) {
-        struggles.push({ kind: "struggle", payload: { turn, kind: "vi_fallback" } });
-      } else if (m.correction) {
-        const { original, corrected, type, explanationVi } = m.correction;
-        errors.push({
-          kind: "error",
-          payload: { turn, original: clip(original), corrected: clip(corrected), type, explanationVi: clip(explanationVi) },
-        });
-      }
-    });
+  let turn = 0;
+  for (const m of s.messages) {
+    if (m.role === "ai") {
+      // Gợi ý mở ở tin của AI là cho lượt nói ngay sau đó
+      if (m.hintLevel) struggles.push({ kind: "struggle", payload: { turn: turn + 1, kind: "hint", hintLevel: m.hintLevel } });
+      continue;
+    }
+    turn++;
+    if (!hasJapanese(m.text)) {
+      struggles.push({ kind: "struggle", payload: { turn, kind: "vi_fallback" } });
+    } else if (m.correction) {
+      const { original, corrected, type, explanationVi } = m.correction;
+      errors.push({
+        kind: "error",
+        payload: { turn, original: clip(original), corrected: clip(corrected), type, explanationVi: clip(explanationVi) },
+      });
+    }
+  }
   return [...goals, ...errors, ...struggles].slice(0, MAX_EVENTS);
 }
 
@@ -94,6 +106,7 @@ export function buildPayload(s: StoredSession, detailed: boolean): SaveKaiwaSess
   };
   if (!detailed) return base;
   const { scenario } = s.talk;
+  const { hintUses, revealTextCount } = helpOf(s.messages);
   return {
     ...base,
     // Kịch bản tự tạo chỉ có trên máy này nên mã của nó vô nghĩa với nơi khác
@@ -101,6 +114,8 @@ export function buildPayload(s: StoredSession, detailed: boolean): SaveKaiwaSess
     register: scenario?.register,
     stats: {
       turns,
+      hintUses,
+      revealTextCount,
       viFallbacks: s.messages.filter((m) => m.role === "user" && !hasJapanese(m.text)).length,
       goalsDone: goals.done,
       goalsTotal: goals.total,

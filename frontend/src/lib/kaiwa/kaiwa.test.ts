@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("parseTurn", () => {
   it("đọc JSON hợp lệ, có và không có lỗi", () => {
-    expect(parseTurn(JSON.stringify({ reply: " はい。 ", correction: fix }))).toEqual({ reply: "はい。", correction: fix, goalsDone: [], parseFailed: false });
+    expect(parseTurn(JSON.stringify({ reply: " はい。 ", correction: fix }))).toEqual({ reply: "はい。", correction: fix, goalsDone: [], hints: [], parseFailed: false });
     expect(parseTurn('{"reply":"はい。","correction":null}')?.correction).toBeNull();
     expect(parseTurn('```json\n{"reply":"はい。","correction":null}\n```')?.reply).toBe("はい。");
   });
@@ -47,8 +47,8 @@ describe("parseTurn", () => {
 
 describe("fallbackTurn", () => {
   it("giữ câu trả lời nếu đọc được, không thì hiện nguyên văn", () => {
-    expect(fallbackTurn('{"reply":"はい","correction":"sai"}')).toEqual({ reply: "はい", correction: null, goalsDone: [], parseFailed: true });
-    expect(fallbackTurn(" こんにちは ")).toEqual({ reply: "こんにちは", correction: null, goalsDone: [], parseFailed: true });
+    expect(fallbackTurn('{"reply":"はい","correction":"sai"}')).toEqual({ reply: "はい", correction: null, goalsDone: [], hints: [], parseFailed: true });
+    expect(fallbackTurn(" こんにちは ")).toEqual({ reply: "こんにちは", correction: null, goalsDone: [], hints: [], parseFailed: true });
   });
 });
 
@@ -118,7 +118,7 @@ describe("nextReply", () => {
   it("gửi schema, key chỉ nằm trong header", async () => {
     const calls = mockFetch(good);
     await say();
-    expect(calls[0].body.generationConfig.responseSchema.required).toEqual(["reply", "correction"]);
+    expect(calls[0].body.generationConfig.responseSchema.required).toEqual(["reply", "correction", "hints"]);
     expect(calls[0].body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
     expect(calls[0].headers["x-goog-api-key"]).toBe("test-key");
     expect(calls[0].url + JSON.stringify(calls[0].body)).not.toContain("test-key");
@@ -161,7 +161,7 @@ describe("nextReply", () => {
     mockFetch(ok("rác"), good);
     expect((await say()).parseFailed).toBe(false);
     const calls = mockFetch(ok("rác 1"), ok("rác 2"));
-    expect(await say()).toEqual({ reply: "rác 2", correction: null, goalsDone: [], parseFailed: true });
+    expect(await say()).toEqual({ reply: "rác 2", correction: null, goalsDone: [], hints: [], parseFailed: true });
     expect(calls).toHaveLength(2);
   });
   it("lần thử lại bị lỗi thì vẫn dùng câu trả lời đầu", async () => {

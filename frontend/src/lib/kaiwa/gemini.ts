@@ -10,6 +10,7 @@ import { chatSystem, openingFor, transcriptText } from "@/lib/kaiwa/prompts";
 import { SUMMARY_SCHEMA, localSummary, parseSummary, type SessionSummary } from "@/lib/kaiwa/summary";
 import { fallbackTurn, parseTurn, turnSchema } from "@/lib/kaiwa/turn";
 import type { AiTurn, ChatMessage, Talk } from "@/lib/kaiwa/types";
+import type { SpeakingStyle } from "@/lib/kaiwa/voice";
 
 const KEY_STORAGE = "kaiwa.geminiKey";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -150,8 +151,8 @@ function toContents(history: ChatMessage[], system: string, opening: string): Co
 }
 
 /** Câu mở đầu của AI (history rỗng) hoặc câu trả lời kèm phần sửa lỗi cho lượt vừa nói. */
-export async function nextReply(apiKey: string, talk: Talk, history: ChatMessage[]): Promise<AiTurn> {
-  const system = chatSystem(talk);
+export async function nextReply(apiKey: string, talk: Talk, history: ChatMessage[], style?: SpeakingStyle): Promise<AiTurn> {
+  const system = chatSystem(talk, style);
   const goalIds = talk.scenario?.goals.map((g) => g.id) ?? [];
   const opts = { system, contents: toContents(history, system, openingFor(talk)), json: turnSchema(goalIds) };
   const first = await generate(apiKey, opts);

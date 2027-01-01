@@ -25,6 +25,12 @@ export interface ChatMessage {
   correction?: Correction;
   /** Tin của AI không đọc được theo schema, đang hiện nguyên văn. */
   parseFailed?: boolean;
+  /** Chỉ có ở tin của AI: gợi ý ba bậc cho lượt người học sắp nói */
+  hints?: string[];
+  /** Bậc gợi ý cao nhất người học đã mở ở tin này (1 đến 3) */
+  hintLevel?: number;
+  /** Tin của AI đến trong lúc bật chế độ nghe trước: chữ còn ẩn, hay người học đã bấm hiện */
+  listen?: "hidden" | "revealed";
 }
 
 /** Kết quả một lượt AI. */
@@ -33,5 +39,7 @@ export interface AiTurn {
   correction: Correction | null;
   /** Mã nhiệm vụ AI cho là người học vừa hoàn thành */
   goalsDone: string[];
+  /** Đủ ba bậc, hoặc rỗng khi AI trả thiếu */
+  hints: string[];
   parseFailed: boolean;
 }

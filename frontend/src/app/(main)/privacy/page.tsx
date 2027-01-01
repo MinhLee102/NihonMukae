@@ -2,7 +2,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata = { title: "Chính sách quyền riêng tư" };
 
-const UPDATED = "11/11/2026";
+const UPDATED = "25/12/2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -27,7 +27,10 @@ export default function PrivacyPage() {
           <li>Tài khoản: email, tên hiển thị, mật khẩu (chỉ lưu dạng băm, không đọc lại được).</li>
           <li>Dữ liệu học của bạn: flashcard và tiến độ ôn, bài trong My Shelf, lịch sử tra từ, kết quả luyện thi JLPT.</li>
           <li>Shadowing: link YouTube, phụ đề bạn dán và các câu bạn đánh dấu. Không lưu video, âm thanh hay bản thu của bạn.</li>
-          <li>Kaiwa: chỉ lưu tóm tắt mỗi buổi (chủ đề, nhận xét, số lượt, thời gian). Không lưu nội dung từng câu nói.</li>
+          <li>
+            Kaiwa: máy chủ chỉ lưu tóm tắt mỗi buổi (chủ đề, nhận xét, số lượt, thời gian), tối đa 200 buổi. Khi đủ 200, buổi cũ nhất bị
+            xoá hẳn để lưu buổi mới. Máy chủ không lưu nội dung hội thoại.
+          </li>
           <li>Đóng góp từ điển của bạn (kèm tên hiển thị khi được duyệt) và bản ghi bạn đã đồng ý các điều khoản dùng Kaiwa.</li>
         </ul>
         <p>Chúng tôi dùng dữ liệu này để chạy các tính năng trên, không bán và không dùng để quảng cáo.</p>
@@ -48,6 +51,14 @@ export default function PrivacyPage() {
           Về key: chúng tôi không nhận, không lưu và không ghi lại key của bạn; nó chỉ nằm trong trình duyệt và chỉ đi tới Google qua kết
           nối mã hoá. Chúng tôi khuyên dùng key miễn phí (dự án Google AI Studio chưa bật thanh toán) để dù key bị lộ cũng không bị tính
           tiền. Nếu nghi ngờ lộ key, hãy xoá nó tại aistudio.google.com/apikey.
+        </p>
+        <p>
+          Nội dung hội thoại của 50 buổi gần nhất được lưu trong trình duyệt của bạn để xem lại. Dữ liệu này vẫn còn trên máy sau khi
+          bạn đăng xuất. Nếu dùng máy chung, hãy bấm &ldquo;Xoá mọi hội thoại trên máy này&rdquo; ở trang Kaiwa.
+        </p>
+        <p>
+          Riêng quản trị viên có thể bật thêm việc lưu chi tiết lỗi trên máy chủ cho tài khoản của chính mình. Tài khoản khác không có
+          tuỳ chọn này và chi tiết đó không được lưu.
         </p>
         <p>Chúng tôi chỉ cho dùng Kaiwa sau khi bạn tích đồng ý, và bạn rút lại được bất cứ lúc nào ngay trên trang Kaiwa.</p>
       </Section>

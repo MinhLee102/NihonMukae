@@ -31,7 +31,7 @@ function decodeUserFromToken(token: string): AuthUser | null {
     };
     const email = json.email ?? json.sub;
     if (!email) return null;
-    return { email, name: json.name, role: json.role };
+    return { id: json.sub, email, name: json.name, role: json.role };
   } catch {
     return null;
   }

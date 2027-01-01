@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// Server chỉ lưu tóm tắt. Hội thoại với Gemini diễn ra trong trình duyệt bằng key của chính user.
+// Server chỉ lưu tóm tắt (và chi tiết lỗi, chỉ khi là ADMIN đã bật đồng ý riêng). Hội thoại với Gemini diễn ra trong trình duyệt bằng key của chính user.
 @RestController
 @RequestMapping("/kaiwa/sessions")
 public class KaiwaController {
@@ -33,7 +33,7 @@ public class KaiwaController {
 
     @PostMapping
     public ApiResponse<SessionDto> save(@AuthenticationPrincipal JwtUserPrincipal principal, @RequestBody SaveRequest req) {
-        return ApiResponse.success(service.save(principal.getId(), req));
+        return ApiResponse.success(service.save(principal.getId(), "ADMIN".equals(principal.getRole()), req));
     }
 
     @DeleteMapping("/{id}")

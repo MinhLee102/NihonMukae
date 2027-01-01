@@ -42,6 +42,7 @@ public class FlashcardService {
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final CardReviewRepository reviewRepository;
+    private final ReviewLogRepository reviewLog;
     private final UserRepository userRepository;
     private final DictionaryService dictionaryService;
     private final SrsService srsService;
@@ -55,6 +56,7 @@ public class FlashcardService {
     public FlashcardService(DeckRepository deckRepository,
                             CardRepository cardRepository,
                             CardReviewRepository reviewRepository,
+                            ReviewLogRepository reviewLog,
                             UserRepository userRepository,
                             DictionaryService dictionaryService,
                             SrsService srsService,
@@ -69,6 +71,7 @@ public class FlashcardService {
         this.deckRepository = deckRepository;
         this.cardRepository = cardRepository;
         this.reviewRepository = reviewRepository;
+        this.reviewLog = reviewLog;
         this.userRepository = userRepository;
     }
 
@@ -451,10 +454,13 @@ public class FlashcardService {
                         .build());
 
         ZonedDateTime now = ZonedDateTime.now();
+        boolean first = review.getId() == null;
+        Integer intervalBefore = first ? null : review.getIntervalDays();
+        Float easeBefore = first ? null : review.getEaseFactor();
         review.setLastRating(rating.toLowerCase());
         review.setLastReviewed(now);
         // Ôn thêm thẻ chưa đến hạn không đổi lịch nhắc, trừ khi bấm Khó (đã quên thì cần ôn sớm lại)
-        boolean due = review.getId() == null || isDue(review, now);
+        boolean due = first || isDue(review, now);
         if (due || grade < SrsService.GRADE_NORMAL) {
             SrsService.SrsState next = srsService.calculate(
                     review.getEaseFactor(), review.getIntervalDays(), review.getRepetitions(), grade, now);
@@ -464,6 +470,8 @@ public class FlashcardService {
             review.setNextReviewAt(next.nextReviewAt());
         }
         reviewRepository.save(review);
+        reviewLog.add(new ReviewLogRepository.Entry(userId, cardId, review.getLastRating(), now,
+                intervalBefore, review.getIntervalDays(), easeBefore, review.getEaseFactor()));
 
         return ReviewResultResponse.builder()
                 .intervalDays(review.getIntervalDays())

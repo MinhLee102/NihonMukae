@@ -4,17 +4,15 @@
  * server của app không nhìn thấy và không lưu key.
  */
 
+import { trimHistory } from "@/lib/kaiwa/history";
+import { KAIWA_MODELS, loadModelId, nextModel, type KaiwaModel } from "@/lib/kaiwa/models";
+import { chatSystem, openingFor, transcriptText } from "@/lib/kaiwa/prompts";
+import { SUMMARY_SCHEMA, localSummary, parseSummary, type SessionSummary } from "@/lib/kaiwa/summary";
+import { fallbackTurn, parseTurn, turnSchema } from "@/lib/kaiwa/turn";
+import type { AiTurn, ChatMessage, Talk } from "@/lib/kaiwa/types";
+
 const KEY_STORAGE = "kaiwa.geminiKey";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-// Thử lần lượt: model mới trước, model cũ nếu model đó không còn
-const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
-/** Số lượt gần nhất gửi kèm mỗi yêu cầu (một lượt = một câu của người dùng hoặc của AI) */
-export const HISTORY_WINDOW = 20;
-
-export interface ChatMessage {
-  role: "user" | "ai";
-  text: string;
-}
 
 export class GeminiError extends Error {
   constructor(
@@ -58,97 +56,110 @@ interface Content {
 interface GenerateOptions {
   system: string;
   contents: Content[];
-  json?: boolean;
-  maxTokens?: number;
-  temperature?: number;
+  /** true: trả JSON tự do. Object: ép đúng schema. */
+  json?: boolean | object;
 }
 
+/** Gồm cả token "suy nghĩ", nên để rộng: đặt thấp thì câu trả lời có thể bị cắt cụt. */
+const MAX_OUTPUT_TOKENS = 4096;
+
+function requestBody(model: KaiwaModel, opts: GenerateOptions) {
+  return JSON.stringify({
+    systemInstruction: { parts: [{ text: opts.system }] },
+    contents: opts.contents,
+    generationConfig: {
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      ...(opts.json ? { responseMimeType: "application/json" } : {}),
+      ...(typeof opts.json === "object" ? { responseSchema: opts.json } : {}),
+      thinkingConfig: { thinkingLevel: model.thinkingLevel },
+    },
+  });
+}
+
+/** Gọi model đã chọn trong cài đặt, tự chuyển model khi model đó không còn hoặc hết hạn mức. */
 async function generate(apiKey: string, opts: GenerateOptions): Promise<string> {
-  let lastError: GeminiError | null = null;
-  for (const model of MODELS) {
+  const chosen = loadModelId();
+  let model: KaiwaModel | null = KAIWA_MODELS.find((m) => m.id === chosen) ?? KAIWA_MODELS[0];
+  let triedLighter = false;
+  let lastError = new GeminiError("Không gọi được Gemini.", "other");
+  const tried: string[] = [];
+
+  while (model) {
+    tried.push(model.id);
     let res: Response;
     try {
-      res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
+      res = await fetch(`${ENDPOINT}/${model.id}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: opts.system }] },
-          contents: opts.contents,
-          generationConfig: {
-            temperature: opts.temperature ?? 0.8,
-            maxOutputTokens: opts.maxTokens ?? 700,
-            ...(opts.json ? { responseMimeType: "application/json" } : {}),
-            // Hội thoại cần trả lời nhanh, không cần "suy nghĩ" dài
-            ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-          },
-        }),
+        body: requestBody(model, opts),
       });
     } catch {
       throw new GeminiError("Không kết nối được tới Gemini. Kiểm tra mạng rồi thử lại.", "network");
     }
 
-    if (res.ok) {
-      const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
-        promptFeedback?: { blockReason?: string };
-      };
-      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
-      if (!text) {
-        throw new GeminiError(
-          data.promptFeedback?.blockReason ? "Gemini từ chối nội dung này, hãy nói theo cách khác." : "Gemini không trả lời, hãy thử lại.",
-          "other"
-        );
-      }
-      return text;
-    }
+    if (res.ok) return readText(await res.json());
 
-    const body = (await res.json().catch(() => null)) as { error?: { message?: string; status?: string } } | null;
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
     const detail = body?.error?.message ?? "";
     if (res.status === 404) {
-      lastError = new GeminiError("Model Gemini không còn khả dụng.", "other");
+      // Model nhẹ thử sau khi hết hạn mức mà không còn thì vẫn báo lỗi hạn mức ban đầu
+      if (triedLighter) break;
+      lastError = new GeminiError("Các model Gemini trong danh sách không còn khả dụng. Hãy báo cho quản trị viên.", "other");
+      model = nextModel(model.id, tried, "missing");
       continue;
     }
-    if (res.status === 429) throw new GeminiError("Key của bạn đã hết hạn mức miễn phí trong lúc này. Đợi một chút rồi thử lại.", "quota");
+    if (res.status === 429 || res.status === 503) {
+      lastError =
+        res.status === 429
+          ? new GeminiError("Key của bạn đã hết hạn mức miễn phí lúc này. Đợi một chút rồi thử lại, hoặc chọn model khác.", "quota")
+          : new GeminiError("Gemini đang quá tải. Đợi một chút rồi thử lại.", "other");
+      model = triedLighter ? null : nextModel(model.id, tried, "busy");
+      triedLighter = true;
+      continue;
+    }
     if (res.status === 400 && /api key/i.test(detail)) throw new GeminiError("Key Gemini không hợp lệ.", "key");
     if (res.status === 401 || res.status === 403) throw new GeminiError("Key Gemini không được phép dùng. Kiểm tra lại key.", "key");
     throw new GeminiError(`Gemini báo lỗi (${res.status}).`, "other");
   }
-  throw lastError ?? new GeminiError("Không gọi được Gemini.", "other");
+  throw lastError;
 }
 
-const LEVEL_HINT: Record<number, string> = {
-  5: "N5: dùng từ vựng và ngữ pháp rất cơ bản, câu ngắn, thể です/ます, ít kanji.",
-  4: "N4: ngữ pháp sơ cấp (thể て, たい, ている...), câu ngắn đến vừa.",
-  3: "N3: câu tự nhiên hằng ngày, có thể dùng thể thường và các mẫu trung cấp.",
-  2: "N2: hội thoại tự nhiên, từ vựng phong phú, có thể có kính ngữ cơ bản.",
-  1: "N1: hội thoại tự nhiên như người bản xứ, có thể dùng thành ngữ và kính ngữ.",
-};
-
-function chatSystem(level: number, topic: string): string {
-  return [
-    "Bạn là giáo viên tiếng Nhật đang luyện hội thoại với một người Việt đang học tiếng Nhật.",
-    `Chủ đề buổi nói chuyện: ${topic}`,
-    `Trình độ của học viên: ${LEVEL_HINT[level] ?? LEVEL_HINT[3]} Chỉ dùng từ và ngữ pháp trong tầm trình độ này.`,
-    "Quy tắc:",
-    "- Trả lời bằng tiếng Nhật, ngắn gọn (1 đến 3 câu), rồi hỏi lại một câu để học viên nói tiếp.",
-    "- Nếu câu của học viên có lỗi về ngữ pháp, từ vựng hoặc cách nói chưa tự nhiên, sau câu trả lời xuống dòng và viết một dòng bắt đầu bằng \"💡\" giải thích nhẹ nhàng bằng tiếng Việt, kèm câu đúng. Không có lỗi thì không viết dòng này.",
-    "- Câu của học viên có thể là kết quả nhận dạng giọng nói nên có thể sai chính tả nhẹ, đừng coi đó là lỗi nếu nghĩa rõ.",
-    "- Nếu học viên viết tiếng Việt vì không biết nói, hãy dạy lại cách nói bằng tiếng Nhật rồi mời họ nói thử.",
-    "- Không dùng markdown, không dùng bảng.",
-  ].join("\n");
-}
-
-function toContents(history: ChatMessage[]): Content[] {
-  return history.slice(-HISTORY_WINDOW).map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
-}
-
-/** Câu mở đầu của AI (history rỗng) hoặc câu trả lời cho lượt vừa nói. */
-export async function nextReply(apiKey: string, level: number, topic: string, history: ChatMessage[]): Promise<string> {
-  const contents = toContents(history);
-  if (contents.length === 0) {
-    contents.push({ role: "user", parts: [{ text: "(Hãy bắt đầu cuộc trò chuyện: chào học viên và mở đầu bằng một câu hỏi về chủ đề.)" }] });
+function readText(data: {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+  promptFeedback?: { blockReason?: string };
+}): string {
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
+  if (!text) {
+    throw new GeminiError(
+      data.promptFeedback?.blockReason ? "Gemini từ chối nội dung này, hãy nói theo cách khác." : "Gemini không trả lời, hãy thử lại.",
+      "other"
+    );
   }
-  return generate(apiKey, { system: chatSystem(level, topic), contents, maxTokens: 500 });
+  return text;
+}
+
+function toContents(history: ChatMessage[], system: string, opening: string): Content[] {
+  let recent = trimHistory(history, system);
+  // Lịch sử gửi đi phải bắt đầu bằng lượt của người dùng: đã cắt bớt thì bỏ câu AI ở đầu, còn đủ thì thêm lại lời mở đầu
+  const cut = recent.length < history.length;
+  if (cut && recent.length > 1 && recent[0].role === "ai") recent = recent.slice(1);
+  const contents: Content[] = recent.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
+  if (contents[0]?.role !== "user") contents.unshift({ role: "user", parts: [{ text: opening }] });
+  return contents;
+}
+
+/** Câu mở đầu của AI (history rỗng) hoặc câu trả lời kèm phần sửa lỗi cho lượt vừa nói. */
+export async function nextReply(apiKey: string, talk: Talk, history: ChatMessage[]): Promise<AiTurn> {
+  const system = chatSystem(talk);
+  const goalIds = talk.scenario?.goals.map((g) => g.id) ?? [];
+  const opts = { system, contents: toContents(history, system, openingFor(talk)), json: turnSchema(goalIds) };
+  const first = await generate(apiKey, opts);
+  const turn = parseTurn(first, goalIds);
+  if (turn) return turn;
+  // Sai schema: thử lại đúng một lần. Lần thử lại lỗi mạng hay hết hạn mức thì vẫn dùng câu trả lời đầu
+  const second = await generate(apiKey, opts).catch(() => first);
+  return parseTurn(second, goalIds) ?? fallbackTurn(second);
 }
 
 /** 3 chủ đề gợi ý hợp trình độ. */
@@ -166,8 +177,6 @@ export async function suggestTopics(apiKey: string, level: number): Promise<stri
       },
     ],
     json: true,
-    maxTokens: 300,
-    temperature: 1,
   });
   try {
     const arr = JSON.parse(text) as unknown;
@@ -178,25 +187,31 @@ export async function suggestTopics(apiKey: string, level: number): Promise<stri
   throw new GeminiError("Không đọc được gợi ý chủ đề, hãy thử lại.", "other");
 }
 
-/** Tóm tắt buổi nói chuyện để lưu lại. */
-export async function summarize(apiKey: string, level: number, topic: string, history: ChatMessage[]): Promise<string> {
-  const transcript = history
-    .map((m) => `${m.role === "user" ? "Học viên" : "Giáo viên"}: ${m.text}`)
-    .join("\n")
-    .slice(-8000);
-  return generate(apiKey, {
+/** Nhận xét cuối buổi. AI trả sai cấu trúc hai lần thì dùng các lỗi đã sửa trong lúc nói chuyện. */
+export async function summarize(apiKey: string, talk: Talk, history: ChatMessage[], goalsDone: string[] = []): Promise<SessionSummary> {
+  const transcript = transcriptText(history).slice(-8000);
+  const s = talk.scenario;
+  const about = s
+    ? `kịch bản: ${s.titleVi}, học viên đóng vai ${s.userRole}, AI đóng vai ${s.aiRole}. Nhiệm vụ: ${s.goals
+        .map((g) => `${g.textVi} (${goalsDone.includes(g.id) ? "đã xong" : "chưa xong"})`)
+        .join("; ")}`
+    : `chủ đề: ${talk.topic}`;
+  const opts: GenerateOptions = {
     system: "Bạn là giáo viên tiếng Nhật, viết nhận xét ngắn gọn bằng tiếng Việt.",
     contents: [
       {
         role: "user",
         parts: [
           {
-            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${level}, chủ đề: ${topic}). Hãy viết tóm tắt tối đa 120 từ gồm: nội dung đã nói, 1 đến 3 lỗi hoặc điểm cần cải thiện (kèm câu đúng), và 1 lời khuyên. Không dùng markdown.\n\n${transcript}`,
+            text: `Dưới đây là một buổi hội thoại luyện tập (trình độ N${talk.level}, ${about}). Hãy nhận xét học viên: nội dung đã nói và điểm làm tốt, các lỗi tiêu biểu, cụm từ đáng học, và một lời khuyên. Chỉ nêu lỗi có thật trong câu của học viên.\n\n${transcript}`,
           },
         ],
       },
     ],
-    maxTokens: 500,
-    temperature: 0.4,
-  });
+    json: SUMMARY_SCHEMA,
+  };
+  const first = parseSummary(await generate(apiKey, opts));
+  if (first) return first;
+  const second = await generate(apiKey, opts).then(parseSummary, () => null);
+  return second ?? localSummary(history, "Không đọc được nhận xét của AI lần này.");
 }

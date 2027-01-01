@@ -1,62 +1,81 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, Send } from "lucide-react";
+import { ChevronDown, Loader2, Mic, MicOff, Send } from "lucide-react";
 import { useSpeechRecognition } from "@/components/kaiwa/useSpeechRecognition";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
-import { saveKaiwaSession } from "@/lib/api/kaiwa";
-import { GeminiError, nextReply, summarize, type ChatMessage } from "@/lib/kaiwa/gemini";
+import { Bubble } from "@/components/kaiwa/Bubble";
+import { GoalList } from "@/components/kaiwa/GoalList";
+import { ModelSelect } from "@/components/kaiwa/ModelSelect";
+import { RegisterBadge } from "@/components/kaiwa/ScenarioPicker";
+import { SessionResult } from "@/components/kaiwa/SessionResult";
+import { finishSession, type FinishResult } from "@/lib/kaiwa/finish";
+import { GeminiError, nextReply } from "@/lib/kaiwa/gemini";
+import { countTurns, newSessionId, type StoredSession } from "@/lib/kaiwa/session";
+import { holdSession, openSessionIds, pruneStored, putStored } from "@/lib/kaiwa/store";
+import { hasJapanese } from "@/lib/kaiwa/turn";
+import type { ChatMessage, Talk } from "@/lib/kaiwa/types";
 
 interface Props {
   apiKey: string;
-  level: number;
-  topic: string;
+  talk: Talk;
+  /** Id tài khoản đang đăng nhập */
+  owner: string;
+  /** Buổi bỏ dở cần nói tiếp */
+  resume?: StoredSession;
+  /** ADMIN đã bật lưu chi tiết lỗi */
+  detailed: boolean;
   onExit: () => void;
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
-  const mine = message.role === "user";
-  // Dòng "💡" là phần sửa lỗi của giáo viên, tách ra cho dễ đọc
-  const lines = message.text.split("\n").filter((l) => l.trim() !== "");
-  const notes = mine ? [] : lines.filter((l) => l.trim().startsWith("💡"));
-  const body = mine ? lines : lines.filter((l) => !l.trim().startsWith("💡"));
-  return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${mine ? "bg-neutral-900 text-white" : "bg-white text-neutral-900 shadow-sm"}`}>
-        <p lang="ja" className="whitespace-pre-wrap text-[15px] leading-6">
-          {body.join("\n")}
-        </p>
-        {notes.map((n, i) => (
-          <p key={i} className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-            {n}
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function ChatView({ apiKey, level, topic, onExit }: Props) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Props) {
+  const { level, topic, scenario } = talk;
+  const [messages, setMessages] = useState<ChatMessage[]>(resume?.messages ?? []);
+  const [goalTurns, setGoalTurns] = useState<Record<string, number>>(resume?.goalTurns ?? {});
+  const goalsDone = Object.keys(goalTurns);
+  const [showScene, setShowScene] = useState(true);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<"reply" | "finish">("reply");
   const [ending, setEnding] = useState(false);
-  const [summary, setSummary] = useState<string | null>(null);
-  const startedAt = useRef(new Date().toISOString());
+  const [result, setResult] = useState<FinishResult | null>(null);
+  const [notStored, setNotStored] = useState(false);
+  const [id] = useState(() => resume?.id ?? newSessionId());
+  const [startedAt] = useState(() => resume?.startedAt ?? new Date().toISOString());
   const bottomRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const speech = useSpeechRecognition((text) => setInput(text));
 
-  const userTurns = messages.filter((m) => m.role === "user").length;
+  const userTurns = countTurns(messages);
+
+  const snapshot = (): StoredSession => ({
+    id,
+    owner,
+    talk,
+    startedAt,
+    updatedAt: new Date().toISOString(),
+    status: "active",
+    messages,
+    goalTurns,
+  });
 
   const ask = async (history: ChatMessage[]) => {
     setBusy(true);
     setError(null);
     try {
-      const reply = await nextReply(apiKey, level, topic, history);
-      setMessages([...history, { role: "ai", text: reply }]);
+      const turn = await nextReply(apiKey, talk, history);
+      // Chỉ tính nhiệm vụ khi chính người học vừa nói tiếng Nhật; đã xong thì không mất
+      const last = history[history.length - 1];
+      if (last?.role === "user" && hasJapanese(last.text)) {
+        const at = countTurns(history);
+        setGoalTurns((prev) => ({ ...Object.fromEntries(turn.goalsDone.map((g) => [g, at])), ...prev }));
+      }
+      // Phần sửa thuộc về câu người học vừa nói, là tin cuối của history
+      const said = history.map((m, i) =>
+        i === history.length - 1 && m.role === "user" && turn.correction ? { ...m, correction: turn.correction } : m
+      );
+      setMessages([...said, { role: "ai", text: turn.reply, ...(turn.parseFailed ? { parseFailed: true } : {}) }]);
     } catch (err) {
       setFailed("reply");
       setError(err instanceof GeminiError ? err.message : "Có lỗi khi gọi Gemini.");
@@ -68,10 +87,32 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
   useEffect(() => {
     if (started.current) return; // Strict Mode chạy effect hai lần
     started.current = true;
-    void ask([]);
+    // Buổi nói tiếp mà AI đã trả lời xong thì đến lượt người học
+    if (messages[messages.length - 1]?.role === "ai") setBusy(false);
+    else void ask(messages);
     // chỉ chạy khi mở buổi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => holdSession(id), [id]);
+
+  // Lưu sau mỗi tin để đóng tab giữa chừng không mất. Đang kết thúc thì finishSession tự lưu.
+  useEffect(() => {
+    if (ending || result || userTurns === 0 || messages === resume?.messages) return;
+    putStored(snapshot())
+      .then(() => setNotStored(false))
+      .catch(() => setNotStored(true));
+    // snapshot chỉ phụ thuộc các giá trị dưới đây và phần cố định của buổi
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, goalTurns, ending, result]);
+
+  // Buổi mới bắt đầu có nội dung: dọn các buổi quá cũ trên máy
+  useEffect(() => {
+    if (userTurns !== 1) return;
+    openSessionIds()
+      .then((open) => pruneStored(owner, [...open, id]))
+      .catch(() => {});
+  }, [userTurns, owner, id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -94,11 +135,7 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
     setEnding(true);
     setError(null);
     try {
-      const text = withSummary
-        ? await summarize(apiKey, level, topic, messages)
-        : "Buổi này chưa có tóm tắt (không tạo được nhận xét từ Gemini).";
-      await saveKaiwaSession({ level, topic, summary: text, turns: userTurns, startedAt: startedAt.current });
-      setSummary(text);
+      setResult(await finishSession(apiKey, snapshot(), detailed, withSummary));
     } catch (err) {
       setFailed("finish");
       setError(err instanceof GeminiError ? err.message : getApiErrorMessage(err, "Không lưu được buổi hội thoại."));
@@ -112,18 +149,7 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
     void finish(true);
   };
 
-  if (summary !== null) {
-    return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-black/5 bg-white p-6">
-        <p className="text-[10px] tracking-widest text-neutral-400">TÓM TẮT BUỔI HỘI THOẠI</p>
-        <h2 className="mt-2 text-lg font-semibold text-neutral-900">{topic}</h2>
-        <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{summary}</p>
-        <button type="button" onClick={onExit} className="mt-6 rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white">
-          Xong
-        </button>
-      </div>
-    );
-  }
+  if (result) return <SessionResult result={result} onDone={onExit} />;
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-9rem)] min-h-[420px] md:h-[calc(100dvh-11rem)] max-w-2xl flex-col">
@@ -132,23 +158,69 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
           <p className="truncate text-sm font-semibold text-neutral-900">{topic}</p>
           <p className="text-[11px] text-neutral-400">N{level} · {userTurns} lượt của bạn</p>
         </div>
-        <button
-          type="button"
-          onClick={end}
-          disabled={ending}
-          className="shrink-0 rounded-full border border-black/10 bg-white px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-50"
-        >
-          {ending ? "Đang tóm tắt..." : "Kết thúc"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <ModelSelect />
+          <button
+            type="button"
+            onClick={end}
+            disabled={ending}
+            className="shrink-0 rounded-full border border-black/10 bg-white px-4 py-2 text-xs text-neutral-700 hover:border-black/30 disabled:opacity-50"
+          >
+            {ending ? "Đang tóm tắt..." : "Kết thúc"}
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">
+      {scenario && (
+        <div className="mb-3 rounded-xl border border-black/5 bg-white px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setShowScene((v) => !v)}
+            aria-expanded={showScene}
+            className="flex w-full items-center gap-2 text-left text-xs font-semibold text-neutral-900"
+          >
+            <span className="mr-auto tabular-nums">
+              Nhiệm vụ {goalsDone.length}/{scenario.goals.length}
+            </span>
+            <RegisterBadge register={scenario.register} />
+            <ChevronDown size={14} className={`shrink-0 text-neutral-400 transition ${showScene ? "rotate-180" : ""}`} />
+          </button>
+          {showScene && (
+            <div className="mt-2 max-h-40 overflow-y-auto">
+              <GoalList goals={scenario.goals} done={goalsDone} />
+              {scenario.keyPhrases.length > 0 && (
+                <details className="mt-2 text-xs text-neutral-500">
+                  <summary className="cursor-pointer">Cụm từ nên dùng</summary>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {scenario.keyPhrases.map((p) => (
+                      <li key={p.ja}>
+                        <span lang="ja" className="block text-[13px] text-neutral-900">
+                          {p.ja}
+                        </span>
+                        {p.vi}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <details className="mt-2 text-xs leading-5 text-neutral-500">
+                <summary className="cursor-pointer">Bối cảnh</summary>
+                <p className="mt-1 break-words">{scenario.setting}</p>
+                <p className="break-words">AI: {scenario.aiRole}</p>
+                <p className="break-words">Bạn: {scenario.userRole}</p>
+              </details>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">
         {messages.map((m, i) => (
           <Bubble key={i} message={m} />
         ))}
         {busy && (
           <div className="flex items-center gap-2 text-xs text-neutral-400">
-            <Loader2 size={14} className="animate-spin" /> Giáo viên đang trả lời...
+            <Loader2 size={14} className="animate-spin" /> {scenario ? "AI" : "Giáo viên"} đang trả lời...
           </div>
         )}
         <div ref={bottomRef} />
@@ -168,6 +240,11 @@ export function ChatView({ apiKey, level, topic, onExit }: Props) {
             )}
           </span>
         </div>
+      )}
+      {notStored && (
+        <p className="mt-2 rounded-xl bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          Trình duyệt đang chặn lưu dữ liệu nên hội thoại này sẽ mất nếu bạn đóng tab.
+        </p>
       )}
       {speech.error && <p className="mt-2 text-xs text-red-600">{speech.error}</p>}
       {!speech.supported && (

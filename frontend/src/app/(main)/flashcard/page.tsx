@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Layers, Plus } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Layers, Play, Plus } from "lucide-react";
 import { RequireAuth } from "@/components/flashcard/RequireAuth";
 import { DeckFormModal } from "@/components/flashcard/DeckFormModal";
+import { ReadyDecks } from "@/components/flashcard/ReadyDecks";
 import { useAuthStore } from "@/store/authStore";
 import { getDecks, type DeckDto } from "@/lib/api/flashcard";
 
@@ -15,10 +17,12 @@ function DeckList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showReady, setShowReady] = useState(false);
+  const due = decks.reduce((sum, d) => sum + d.dueCount, 0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     try {
-      setLoading(true);
+      setLoading(!quiet);
       setError(null);
       setDecks(await getDecks());
     } catch {
@@ -48,6 +52,30 @@ function DeckList() {
           Tạo bộ mới
         </button>
       </div>
+
+      {!loading && !error && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {due > 0 && (
+            <Link
+              href="/flashcard/review"
+              className="flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-sm text-neutral-800 hover:border-black/30"
+            >
+              <Play size={14} />
+              Ôn {due} thẻ đến hạn
+            </Link>
+          )}
+          {!showReady && (
+            <button
+              type="button"
+              onClick={() => setShowReady(true)}
+              className="rounded-full px-4 py-2 text-sm text-neutral-500 hover:text-neutral-900"
+            >
+              Thêm bộ có sẵn
+            </button>
+          )}
+        </div>
+      )}
+      {showReady && <ReadyDecks onAdded={() => void load(true)} onClose={() => setShowReady(false)} />}
 
       {loading && <p className="py-10 text-center text-sm text-neutral-400">Đang tải...</p>}
       {error && <p className="py-10 text-center text-sm text-red-600">{error}</p>}

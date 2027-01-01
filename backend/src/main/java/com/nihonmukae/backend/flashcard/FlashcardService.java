@@ -27,12 +27,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZonedDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -238,14 +240,24 @@ public class FlashcardService {
     /** Số thẻ tối đa mỗi lần nhập: thẻ Hán tự, ngữ pháp phải tra lại từ điển nên không để quá nhiều. */
     public static final int MAX_IMPORT = 500;
 
-    /** Một dòng CSV (máy khách đã tách cột). type: word, kanji, grammar, custom hoặc trống; ref: mã từ, chữ Hán hoặc mã mẫu. */
-    public record ImportRow(String type, String front, String back, String ref) {
+    /**
+     * Một dòng CSV (máy khách đã tách cột). type: word, kanji, grammar, custom hoặc trống; ref: mã từ, chữ Hán hoặc mã mẫu.
+     * kaiwa: chỉ có khi thẻ được tạo từ một buổi Kaiwa.
+     */
+    public record ImportRow(String type, String front, String back, String ref, KaiwaSource kaiwa) {
     }
+
+    /** Buổi Kaiwa sinh ra thẻ. errorType trống là thẻ cụm từ mới. */
+    public record KaiwaSource(UUID sessionId, String errorType) {
+    }
+
+    private static final Set<String> KAIWA_ERROR_TYPES = Set.of("grammar", "vocab", "register", "naturalness");
 
     public record ImportRequest(List<ImportRow> rows) {
     }
 
-    public record ImportResult(int added, int skipped, List<String> problems) {
+    /** skipped gồm cả duplicates: số thẻ Kaiwa đã có sẵn từ lần thêm trước. */
+    public record ImportResult(int added, int skipped, int duplicates, List<String> problems) {
     }
 
     /**
@@ -271,11 +283,13 @@ public class FlashcardService {
                 wordIds.add(id);
             }
         }
-        java.util.Set<Long> knownWords = new java.util.HashSet<>();
+        Set<Long> knownWords = new HashSet<>();
         for (Entry e : dictionaryService.getEntries(wordIds.stream().distinct().toList())) {
             knownWords.add(e.id());
         }
+        Set<String> knownKaiwa = knownKaiwaCards(userId, rows);
         int added = 0;
+        int duplicates = 0;
         List<String> problems = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             ImportRow r = rows.get(i);
@@ -306,14 +320,45 @@ public class FlashcardService {
                     }
                     continue;
                 }
+                Map<String, Object> extra = kaiwaExtra(r);
+                if (extra != null && !knownKaiwa.add(kaiwaKey(extra))) {
+                    duplicates++;
+                    continue;
+                }
                 Long wordId = type.equals("word") ? parseLong(r.ref()) : null;
                 card = Flashcard.builder().deck(deck).front(limit(r.front().trim())).back(limit(r.back().trim()))
-                        .wordId(wordId != null && knownWords.contains(wordId) ? wordId : null).build();
+                        .wordId(wordId != null && knownWords.contains(wordId) ? wordId : null).extra(extra).build();
             }
             cardRepository.save(card);
             added++;
         }
-        return new ImportResult(added, rows.size() - added, problems);
+        return new ImportResult(added, rows.size() - added, duplicates, problems);
+    }
+
+    /** Nguồn lưu kèm thẻ tạo từ Kaiwa, hoặc null với thẻ khác. ja là dòng đầu mặt sau: câu đúng hoặc cụm từ. */
+    private static Map<String, Object> kaiwaExtra(ImportRow r) {
+        if (r.kaiwa() == null || r.kaiwa().sessionId() == null || !type(r).equals("custom")) {
+            return null;
+        }
+        Map<String, Object> extra = new HashMap<>();
+        extra.put("source", "kaiwa");
+        extra.put("sessionId", r.kaiwa().sessionId().toString());
+        extra.put("ja", firstLine(limit(r.back().trim())));
+        if (r.kaiwa().errorType() != null && KAIWA_ERROR_TYPES.contains(r.kaiwa().errorType())) {
+            extra.put("errorType", r.kaiwa().errorType());
+        }
+        return extra;
+    }
+
+    private static String kaiwaKey(Map<String, Object> extra) {
+        return extra.get("sessionId") + "|" + extra.getOrDefault("errorType", "") + "|" + extra.get("ja");
+    }
+
+    /** Các thẻ đã thêm trước đó từ những buổi này, ở bất kỳ bộ nào của người dùng, kể cả khi đã sửa nội dung thẻ. */
+    private Set<String> knownKaiwaCards(UUID userId, List<ImportRow> rows) {
+        List<String> sessions = rows.stream().map(ImportRow::kaiwa).filter(Objects::nonNull).map(KaiwaSource::sessionId)
+                .filter(Objects::nonNull).map(UUID::toString).distinct().toList();
+        return sessions.isEmpty() ? new HashSet<>() : new HashSet<>(cardRepository.findKaiwaKeys(userId, sessions));
     }
 
     private static String firstLine(String s) {
@@ -383,6 +428,25 @@ public class FlashcardService {
                 pool.add(c);
             }
         }
+        return pick(pool, reviews, limit);
+    }
+
+    /** Hàng đợi ôn chung: thẻ đến hạn của mọi bộ, cùng cách xếp ưu tiên. Không giới hạn thì số thẻ bằng dueToday ở getStats. */
+    @Transactional(readOnly = true)
+    public List<CardResponse> getReviewCards(UUID userId, Integer limit) {
+        Map<UUID, FlashcardReview> reviews = new HashMap<>();
+        List<Flashcard> pool = new ArrayList<>();
+        for (Object[] row : cardRepository.findDueWithReview(userId, ZonedDateTime.now())) {
+            Flashcard card = (Flashcard) row[0];
+            pool.add(card);
+            if (row[1] != null) {
+                reviews.put(card.getId(), (FlashcardReview) row[1]);
+            }
+        }
+        return pick(pool, reviews, limit);
+    }
+
+    private List<CardResponse> pick(List<Flashcard> pool, Map<UUID, FlashcardReview> reviews, Integer limit) {
         // Xáo trộn rồi sắp ổn định theo nhóm ưu tiên: trong cùng nhóm thứ tự vẫn ngẫu nhiên
         Collections.shuffle(pool);
         pool.sort(Comparator.comparingInt(c -> priority(reviews.get(c.getId()))));

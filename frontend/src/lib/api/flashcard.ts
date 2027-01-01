@@ -138,11 +138,16 @@ export interface ImportRow {
   front: string;
   back: string;
   ref: string;
+  /** Cards made from a Kaiwa session: the server keeps the source and never adds the same item of a session twice. */
+  kaiwa?: { sessionId: string; errorType?: string };
 }
 
 export interface ImportResult {
   added: number;
+  /** Rows not added, duplicates included */
   skipped: number;
+  /** Kaiwa cards that were already there */
+  duplicates: number;
   problems: string[];
 }
 
@@ -168,6 +173,12 @@ export const getStudyCards = async (
   const { data } = await apiClient.get<ApiResponse<CardDto[]>>(`/flashcard/decks/${deckId}/study`, {
     params: { mode: options.mode, limit: options.limit },
   });
+  return data.data;
+};
+
+/** Due cards of every deck, in the same order of priority as getStudyCards. */
+export const getReviewCards = async (limit?: number): Promise<CardDto[]> => {
+  const { data } = await apiClient.get<ApiResponse<CardDto[]>>('/flashcard/review/study', { params: { limit } });
   return data.data;
 };
 

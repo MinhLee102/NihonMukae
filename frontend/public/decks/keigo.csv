@@ -1,0 +1,260 @@
+﻿#reviewed: chưa duyệt
+type,front,back,ref
+custom,"いる (ở, có mặt)
+→ 尊敬語 (nâng người khác)","いらっしゃる
+田中部長はいらっしゃいますか。 (Trưởng phòng Tanaka có ở đó không ạ?)",
+custom,"行く (đi)
+→ 尊敬語 (nâng người khác)","いらっしゃる
+来週、大阪へいらっしゃいますか。 (Tuần sau anh/chị đi Osaka ạ?)",
+custom,"来る (đến)
+→ 尊敬語 (nâng người khác)","お越しになる
+お客様がお越しになりました。 (Khách đã đến rồi ạ.)",
+custom,"する (làm)
+→ 尊敬語 (nâng người khác)","なさる
+週末は何をなさいますか。 (Cuối tuần anh/chị làm gì ạ?)",
+custom,"言う (nói)
+→ 尊敬語 (nâng người khác)","おっしゃる
+社長がそうおっしゃいました。 (Giám đốc đã nói như vậy.)",
+custom,"食べる・飲む (ăn, uống)
+→ 尊敬語 (nâng người khác)","召し上がる
+何を召し上がりますか。 (Anh/chị dùng món gì ạ?)",
+custom,"見る (xem)
+→ 尊敬語 (nâng người khác)","ご覧になる
+この資料をご覧になりましたか。 (Anh/chị đã xem tài liệu này chưa ạ?)",
+custom,"知っている (biết)
+→ 尊敬語 (nâng người khác)","ご存じだ
+山田さんをご存じですか。 (Anh/chị có biết anh Yamada không ạ?)",
+custom,"くれる (cho tôi)
+→ 尊敬語 (nâng người khác)","くださる
+先生が本をくださいました。 (Thầy đã cho tôi quyển sách.)",
+custom,"寝る (ngủ)
+→ 尊敬語 (nâng người khác)","お休みになる
+昨夜はよくお休みになれましたか。 (Đêm qua anh/chị ngủ ngon không ạ?)",
+custom,"着る (mặc)
+→ 尊敬語 (nâng người khác)","お召しになる
+社長は着物をお召しになっていました。 (Giám đốc đã mặc kimono.)",
+custom,"死ぬ (mất)
+→ 尊敬語 (nâng người khác)","お亡くなりになる
+先代の社長がお亡くなりになりました。 (Giám đốc đời trước đã qua đời.)",
+custom,"思う (nghĩ)
+→ 尊敬語 (nâng người khác)","お思いになる
+この案をどうお思いになりますか。 (Anh/chị nghĩ sao về phương án này ạ?)",
+custom,"聞く (nghe)
+→ 尊敬語 (nâng người khác)","お聞きになる
+そのお話をお聞きになりましたか。 (Anh/chị đã nghe chuyện đó chưa ạ?)",
+custom,"会う (gặp)
+→ 尊敬語 (nâng người khác)","お会いになる
+社長は明日、お客様にお会いになります。 (Ngày mai giám đốc gặp khách hàng.)",
+custom,"読む (đọc)
+→ 尊敬語 (nâng người khác)","お読みになる
+今朝の新聞をお読みになりましたか。 (Anh/chị đã đọc báo sáng nay chưa ạ?)",
+custom,"書く (viết)
+→ 尊敬語 (nâng người khác)","お書きになる
+これは部長がお書きになった報告書です。 (Đây là báo cáo trưởng phòng viết.)",
+custom,"帰る (về)
+→ 尊敬語 (nâng người khác)","お帰りになる
+部長はもうお帰りになりました。 (Trưởng phòng đã về rồi.)",
+custom,"使う (dùng)
+→ 尊敬語 (nâng người khác)","お使いになる
+このペンをお使いになりますか。 (Anh/chị có dùng cây bút này không ạ?)",
+custom,"待つ (chờ)
+→ 尊敬語 (nâng người khác)","お待ちになる
+こちらでお待ちになりますか。 (Anh/chị chờ ở đây chứ ạ?)",
+custom,"座る (ngồi)
+→ 尊敬語 (nâng người khác)","おかけになる
+どうぞ、おかけになってください。 (Xin mời anh/chị ngồi.)",
+custom,"分かる (hiểu)
+→ 尊敬語 (nâng người khác)","おわかりになる
+場所はおわかりになりますか。 (Anh/chị có biết chỗ đó ở đâu không ạ?)",
+custom,"出かける (ra ngoài)
+→ 尊敬語 (nâng người khác)","お出かけになる
+社長はお出かけになっています。 (Giám đốc đang ra ngoài.)",
+custom,"出席する (tham dự)
+→ 尊敬語 (nâng người khác)","ご出席になる
+明日の会議にご出席になりますか。 (Anh/chị có dự cuộc họp ngày mai không ạ?)",
+custom,"利用する (sử dụng)
+→ 尊敬語 (nâng người khác)","ご利用になる
+会議室をご利用になりますか。 (Anh/chị có dùng phòng họp không ạ?)",
+custom,"決める (quyết định)
+→ 尊敬語 (nâng người khác)","お決めになる
+日程はお決めになりましたか。 (Anh/chị đã quyết định lịch chưa ạ?)",
+custom,"行く (đi), dùng đuôi れる・られる
+→ 尊敬語 (nâng người khác)","行かれる
+部長は明日、京都に行かれます。 (Ngày mai trưởng phòng đi Kyoto.)",
+custom,"いる (ở, có mặt)
+→ 謙譲語 (hạ mình)","おる
+午後は会社におります。 (Buổi chiều tôi ở công ty ạ.)",
+custom,"行く (đi)
+→ 謙譲語 (hạ mình)","参る
+来週、大阪へ参ります。 (Tuần sau tôi đi Osaka ạ.)",
+custom,"行く (tới chỗ của khách hoặc cấp trên)
+→ 謙譲語 (hạ mình)","伺う
+明日の十時に御社へ伺います。 (10 giờ sáng mai tôi sẽ tới quý công ty ạ.)",
+custom,"来る (đến)
+→ 謙譲語 (hạ mình)","参る
+ベトナムから参りました。 (Tôi đến từ Việt Nam ạ.)",
+custom,"する (làm)
+→ 謙譲語 (hạ mình)","いたす
+その仕事は私がいたします。 (Việc đó tôi sẽ làm ạ.)",
+custom,"言う (tên là, nói)
+→ 謙譲語 (hạ mình)","申す
+グエンと申します。 (Tôi tên là Nguyễn ạ.)",
+custom,"言う (thưa với người trên)
+→ 謙譲語 (hạ mình)","申し上げる
+心よりお礼を申し上げます。 (Tôi xin chân thành cảm ơn.)",
+custom,"食べる・飲む (ăn, uống)
+→ 謙譲語 (hạ mình)","いただく
+もう十分いただきました。 (Tôi dùng đủ rồi ạ.)",
+custom,"もらう (nhận)
+→ 謙譲語 (hạ mình)","いただく
+部長に資料をいただきました。 (Tôi đã nhận tài liệu từ trưởng phòng.)",
+custom,"もらう (trang trọng, ví dụ nhận danh thiếp)
+→ 謙譲語 (hạ mình)","頂戴する
+お名刺を頂戴いたします。 (Tôi xin nhận danh thiếp ạ.)",
+custom,"あげる (tặng, đưa)
+→ 謙譲語 (hạ mình)","差し上げる
+お客様にカタログを差し上げました。 (Tôi đã gửi khách hàng catalogue.)",
+custom,"見る (xem)
+→ 謙譲語 (hạ mình)","拝見する
+メールを拝見しました。 (Tôi đã xem email của anh/chị.)",
+custom,"読む (đọc)
+→ 謙譲語 (hạ mình)","拝読する
+先生の本を拝読しました。 (Tôi đã đọc sách của thầy.)",
+custom,"聞く (hỏi)
+→ 謙譲語 (hạ mình)","伺う
+少し伺ってもよろしいですか。 (Tôi hỏi một chút được không ạ?)",
+custom,"聞く (nghe bài nói của người trên)
+→ 謙譲語 (hạ mình)","拝聴する
+ご講演を拝聴しました。 (Tôi đã nghe bài giảng của ngài.)",
+custom,"会う (gặp)
+→ 謙譲語 (hạ mình)","お目にかかる
+お目にかかれて光栄です。 (Rất vinh dự được gặp anh/chị.)",
+custom,"見せる (cho xem)
+→ 謙譲語 (hạ mình)","ご覧に入れる
+新しい商品をご覧に入れます。 (Tôi xin giới thiệu sản phẩm mới để anh/chị xem.)",
+custom,"知っている (biết một việc)
+→ 謙譲語 (hạ mình)","存じている
+その件は存じております。 (Việc đó tôi có biết ạ.)",
+custom,"知っている (biết một người đáng kính)
+→ 謙譲語 (hạ mình)","存じ上げている
+お名前は存じ上げております。 (Tôi có biết tên của ngài ạ.)",
+custom,"知らない (không biết)
+→ 謙譲語 (hạ mình)","存じない
+申し訳ございませんが、存じません。 (Xin lỗi, tôi không biết ạ.)",
+custom,"思う (nghĩ)
+→ 謙譲語 (hạ mình)","存じる
+お会いできて、うれしく存じます。 (Tôi rất vui được gặp anh/chị.)",
+custom,"借りる (mượn đồ, hằng ngày)
+→ 謙譲語 (hạ mình)","お借りする
+この傘をお借りしてもいいですか。 (Tôi mượn cái ô này được không ạ?)",
+custom,"借りる (xin ý kiến, mượn sức, trang trọng)
+→ 謙譲語 (hạ mình)","拝借する
+お知恵を拝借したいのですが。 (Tôi muốn xin ý kiến anh/chị ạ.)",
+custom,"受け取る (nhận được, trong thư)
+→ 謙譲語 (hạ mình)","拝受する
+書類を拝受いたしました。 (Tôi đã nhận được hồ sơ ạ.)",
+custom,"引き受ける (nhận đơn, nhận yêu cầu)
+→ 謙譲語 (hạ mình)","承る
+ご注文を承りました。 (Chúng tôi đã nhận đơn hàng của anh/chị.)",
+custom,"待つ (chờ)
+→ 謙譲語 (hạ mình)","お待ちする
+ロビーでお待ちしております。 (Tôi đang chờ ở sảnh ạ.)",
+custom,"送る (gửi)
+→ 謙譲語 (hạ mình)","お送りする
+資料をメールでお送りします。 (Tôi sẽ gửi tài liệu qua email ạ.)",
+custom,"手伝う (giúp)
+→ 謙譲語 (hạ mình)","お手伝いする
+何かお手伝いしましょうか。 (Tôi giúp gì được không ạ?)",
+custom,"持つ (cầm, mang giúp)
+→ 謙譲語 (hạ mình)","お持ちする
+お荷物をお持ちします。 (Để tôi cầm hành lý giúp ạ.)",
+custom,"知らせる (báo)
+→ 謙譲語 (hạ mình)","お知らせする
+結果は来週お知らせします。 (Tuần sau tôi sẽ báo kết quả ạ.)",
+custom,"案内する (hướng dẫn đường)
+→ 謙譲語 (hạ mình)","ご案内する
+会議室へご案内します。 (Tôi xin đưa anh/chị tới phòng họp.)",
+custom,"連絡する (liên lạc)
+→ 謙譲語 (hạ mình)","ご連絡する
+後ほどご連絡いたします。 (Lát nữa tôi sẽ liên lạc lại ạ.)",
+custom,"説明する (giải thích)
+→ 謙譲語 (hạ mình)","ご説明する
+使い方をご説明します。 (Tôi xin giải thích cách dùng ạ.)",
+custom,"休む (nghỉ), xin phép với 〜させていただく
+→ 謙譲語 (hạ mình)","休ませていただく
+明日、休ませていただけますか。 (Mai tôi xin nghỉ được không ạ?)",
+custom,"帰る (về), xin phép với 〜させていただく
+→ 謙譲語 (hạ mình)","帰らせていただく
+体調が悪いので、帰らせていただきます。 (Tôi không khoẻ nên xin phép về ạ.)",
+custom,"発表する (trình bày), xin phép với 〜させていただく
+→ 謙譲語 (hạ mình)","発表させていただく
+それでは、発表させていただきます。 (Vậy tôi xin phép trình bày ạ.)",
+custom,"あります (có, ở)
+→ cách nói trang trọng","ございます
+お手洗いは二階にございます。 (Nhà vệ sinh ở tầng 2 ạ.)",
+custom,"〜です (là)
+→ cách nói trang trọng","〜でございます
+はい、総務部でございます。 (Vâng, phòng tổng vụ xin nghe ạ.)",
+custom,"分かりました (trả lời khách hàng)
+→ cách nói trang trọng","かしこまりました
+かしこまりました。すぐにお持ちします。 (Vâng ạ. Tôi mang tới ngay.)",
+custom,"分かりました (trả lời cấp trên, đối tác)
+→ cách nói trang trọng","承知しました
+承知しました。明日までに直します。 (Tôi đã rõ. Tôi sẽ sửa trước ngày mai.)",
+custom,"すみません (xin lỗi khi có lỗi)
+→ cách nói trang trọng","申し訳ございません
+ご連絡が遅くなり、申し訳ございません。 (Xin lỗi vì đã liên lạc muộn ạ.)",
+custom,"いいですか (được không)
+→ cách nói trang trọng","よろしいですか
+今、お時間よろしいですか。 (Bây giờ anh/chị có thời gian không ạ?)",
+custom,"待ってください (hãy chờ)
+→ cách nói trang trọng","お待ちください
+少々お待ちください。 (Xin chờ một chút ạ.)",
+custom,"確認してください (hãy kiểm tra)
+→ cách nói trang trọng","ご確認ください
+添付の資料をご確認ください。 (Xin kiểm tra tài liệu đính kèm ạ.)",
+custom,"〜てもらえますか (làm giúp tôi được không)
+→ cách nói trang trọng","〜ていただけますか
+もう一度説明していただけますか。 (Anh/chị giải thích lại giúp tôi được không ạ?)",
+custom,"〜てくれてありがとう (cảm ơn vì đã...)
+→ cách nói trang trọng","〜てくださって、ありがとうございます
+教えてくださって、ありがとうございます。 (Cảm ơn anh/chị đã chỉ cho tôi.)",
+custom,"できません (từ chối khách)
+→ cách nói trang trọng","いたしかねます
+その件はお答えいたしかねます。 (Việc đó chúng tôi không thể trả lời ạ.)",
+custom,"今いません (nói với khách về người công ty mình)
+→ cách nói trang trọng","席を外しております
+田中はただいま席を外しております。 (Anh Tanaka hiện không có ở chỗ ngồi ạ.)",
+custom,"どうですか (thế nào)
+→ cách nói trang trọng","いかがですか
+コーヒーはいかがですか。 (Anh/chị dùng cà phê không ạ?)",
+custom,"誰 (ai)
+→ cách nói trang trọng","どなた
+失礼ですが、どなた様でしょうか。 (Xin lỗi, ai đấy ạ?)",
+custom,"どこ (ở đâu)
+→ cách nói trang trọng","どちら
+お手洗いはどちらですか。 (Nhà vệ sinh ở đâu ạ?)",
+custom,"今日 (hôm nay)
+→ cách nói trang trọng","本日
+本日はありがとうございました。 (Hôm nay cảm ơn anh/chị ạ.)",
+custom,"さっき (lúc nãy)
+→ cách nói trang trọng","先ほど
+先ほどお電話した者です。 (Tôi là người vừa gọi lúc nãy ạ.)",
+custom,"あとで (lát nữa)
+→ cách nói trang trọng","後ほど
+後ほどお電話いたします。 (Lát nữa tôi sẽ gọi lại ạ.)",
+custom,"この間 (hôm trước)
+→ cách nói trang trọng","先日
+先日はお世話になりました。 (Hôm trước cảm ơn anh/chị đã giúp đỡ.)",
+custom,"ちょっと (một chút)
+→ cách nói trang trọng","少々
+少々お時間をいただけますか。 (Cho tôi xin chút thời gian được không ạ?)",
+custom,"自分の会社 (công ty mình)
+→ cách nói trang trọng","弊社
+弊社の製品をご紹介します。 (Tôi xin giới thiệu sản phẩm của công ty chúng tôi.)",
+custom,"相手の会社 (công ty bạn, khi nói)
+→ cách nói trang trọng","御社
+御社のサイトを拝見しました。 (Tôi đã xem trang web của quý công ty.)",
+custom,"相手の会社 (công ty bạn, khi viết)
+→ cách nói trang trọng","貴社
+貴社ますますご清栄のこととお喜び申し上げます。 (Kính chúc quý công ty ngày càng phát đạt (câu mở đầu thư).)",

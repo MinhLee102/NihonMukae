@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Loader2, Mic, MicOff, Send } from "lucide-react";
+import { ChevronDown, Loader2, Mic, MicOff, Send, SlidersHorizontal } from "lucide-react";
 import { useSpeechRecognition } from "@/components/kaiwa/useSpeechRecognition";
+import { useVoice } from "@/components/kaiwa/useVoice";
+import { VoicePanel } from "@/components/kaiwa/VoicePanel";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 import { Bubble } from "@/components/kaiwa/Bubble";
+import { HintBox } from "@/components/kaiwa/HintBox";
 import { GoalList } from "@/components/kaiwa/GoalList";
 import { ModelSelect } from "@/components/kaiwa/ModelSelect";
 import { RegisterBadge } from "@/components/kaiwa/ScenarioPicker";
@@ -46,8 +49,23 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
   const bottomRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const speech = useSpeechRecognition((text) => setInput(text));
+  const voice = useVoice();
+  const [showVoice, setShowVoice] = useState(false);
+  const canSpeak = (voice.voices?.length ?? 0) > 0;
+  /** Trình duyệt chắc chắn không đọc được thì không ẩn chữ */
+  const listenFirst = voice.settings.listenFirst && voice.voices?.length !== 0;
+  // Tin đã xét tự đọc. Nói tiếp buổi cũ thì không đọc lại câu cũ
+  const readUpTo = useRef(messages.length);
+
+  // Cài đặt có thể đổi trong lúc chờ AI
+  const listenFirstRef = useRef(listenFirst);
+  listenFirstRef.current = listenFirst;
 
   const userTurns = countTurns(messages);
+  const last = messages[messages.length - 1];
+
+  const patch = (index: number, change: Partial<ChatMessage>) =>
+    setMessages((now) => now.map((m, i) => (i === index ? { ...m, ...change } : m)));
 
   const snapshot = (): StoredSession => ({
     id,
@@ -64,18 +82,25 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
     setBusy(true);
     setError(null);
     try {
-      const turn = await nextReply(apiKey, talk, history);
+      const turn = await nextReply(apiKey, talk, history, voice.settings.style);
       // Chỉ tính nhiệm vụ khi chính người học vừa nói tiếng Nhật; đã xong thì không mất
-      const last = history[history.length - 1];
-      if (last?.role === "user" && hasJapanese(last.text)) {
+      const spoken = history[history.length - 1];
+      if (spoken?.role === "user" && hasJapanese(spoken.text)) {
         const at = countTurns(history);
         setGoalTurns((prev) => ({ ...Object.fromEntries(turn.goalsDone.map((g) => [g, at])), ...prev }));
       }
       // Phần sửa thuộc về câu người học vừa nói, là tin cuối của history
-      const said = history.map((m, i) =>
-        i === history.length - 1 && m.role === "user" && turn.correction ? { ...m, correction: turn.correction } : m
-      );
-      setMessages([...said, { role: "ai", text: turn.reply, ...(turn.parseFailed ? { parseFailed: true } : {}) }]);
+      // Lấy từ trạng thái hiện tại: trong lúc chờ, người học có thể vừa bấm hiện chữ ở tin cũ
+      setMessages((now) => [
+        ...now.map((m, i) => (i === now.length - 1 && m.role === "user" && turn.correction ? { ...m, correction: turn.correction } : m)),
+        {
+          role: "ai",
+          text: turn.reply,
+          ...(turn.parseFailed ? { parseFailed: true } : {}),
+          ...(turn.hints.length ? { hints: turn.hints } : {}),
+          ...(listenFirstRef.current && !turn.parseFailed ? { listen: "hidden" as const } : {}),
+        },
+      ]);
     } catch (err) {
       setFailed("reply");
       setError(err instanceof GeminiError ? err.message : "Có lỗi khi gọi Gemini.");
@@ -95,6 +120,16 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
   }, []);
 
   useEffect(() => holdSession(id), [id]);
+
+  // Tự đọc câu mới của AI. Danh sách giọng có thể tải xong sau câu đầu tiên
+  useEffect(() => {
+    const index = messages.length - 1;
+    if (!canSpeak || index < readUpTo.current || messages[index]?.role !== "ai") return;
+    readUpTo.current = messages.length;
+    if (voice.settings.autoRead && !messages[index].parseFailed && !speech.listening) voice.speak(index, messages[index].text);
+    // chỉ xét khi có tin mới hoặc vừa có giọng đọc
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length, canSpeak]);
 
   // Lưu sau mỗi tin để đóng tab giữa chừng không mất. Đang kết thúc thì finishSession tự lưu.
   useEffect(() => {
@@ -122,6 +157,7 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
     const text = input.trim();
     if (!text || busy) return;
     if (speech.listening) speech.stop();
+    voice.stop();
     const history: ChatMessage[] = [...messages, { role: "user", text }];
     setMessages(history);
     setInput("");
@@ -131,7 +167,14 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
   // Gửi lại sau lỗi: tin nhắn cuối của người dùng đã nằm trong danh sách
   const retry = () => void ask(messages);
 
+  // Tắt tiếng trước khi bật micro, để micro không thu lại tiếng của máy
+  const listen = () => {
+    voice.stop();
+    speech.start();
+  };
+
   const finish = async (withSummary: boolean) => {
+    voice.stop();
     setEnding(true);
     setError(null);
     try {
@@ -156,9 +199,18 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-neutral-900">{topic}</p>
-          <p className="text-[11px] text-neutral-400">N{level} · {userTurns} lượt của bạn</p>
+          <p className="truncate text-[11px] text-neutral-400">N{level} · {userTurns} lượt</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowVoice((v) => !v)}
+            aria-label="Cài đặt nghe và cách nói"
+            aria-expanded={showVoice}
+            className={`rounded-full border p-2 ${showVoice ? "border-neutral-900 bg-neutral-900 text-white" : "border-black/10 bg-white text-neutral-700 hover:border-black/30"}`}
+          >
+            <SlidersHorizontal size={14} />
+          </button>
           <ModelSelect />
           <button
             type="button"
@@ -171,7 +223,14 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
         </div>
       </div>
 
-      {scenario && (
+      {showVoice && (
+        <div className="mb-3 max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-black/5 bg-white px-4 py-3">
+          <VoicePanel voice={voice} />
+        </div>
+      )}
+
+      {/* Nhường chỗ cho hội thoại khi đang mở cài đặt */}
+      {scenario && !showVoice && (
         <div className="mb-3 rounded-xl border border-black/5 bg-white px-4 py-2.5">
           <button
             type="button"
@@ -216,7 +275,14 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-[#F5F3EE] p-4">
         {messages.map((m, i) => (
-          <Bubble key={i} message={m} />
+          <Bubble
+            key={i}
+            message={m}
+            hidden={listenFirst && m.listen === "hidden"}
+            onReveal={() => patch(i, { listen: "revealed" })}
+            onSpeak={m.role === "ai" && canSpeak ? () => (voice.speaking === i ? voice.stop() : voice.speak(i, m.text)) : undefined}
+            speaking={voice.speaking === i}
+          />
         ))}
         {busy && (
           <div className="flex items-center gap-2 text-xs text-neutral-400">
@@ -253,12 +319,16 @@ export function ChatView({ apiKey, talk, owner, resume, detailed, onExit }: Prop
         </p>
       )}
 
+      {!busy && last?.role === "ai" && last.hints && (
+        <HintBox hints={last.hints} level={last.hintLevel ?? 0} onMore={() => patch(messages.length - 1, { hintLevel: (last.hintLevel ?? 0) + 1 })} />
+      )}
+
       <p className="mt-2 text-center text-[10px] text-neutral-400">Nội dung hội thoại được gửi tới Google Gemini. Đừng nói thông tin cá nhân.</p>
       <div className="mt-3 flex items-end gap-2">
         {speech.supported && (
           <button
             type="button"
-            onClick={speech.listening ? speech.stop : speech.start}
+            onClick={speech.listening ? speech.stop : listen}
             disabled={busy}
             aria-label={speech.listening ? "Dừng nói" : "Nói"}
             aria-pressed={speech.listening}

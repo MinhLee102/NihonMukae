@@ -30,7 +30,8 @@ public class KaiwaService {
     private static final Set<String> REGISTERS = Set.of("casual", "teinei", "keigo");
     private static final String COLUMNS = "id, client_session_id, level, topic, summary, turns, started_at, ended_at";
 
-    public record Stats(Integer turns, Integer viFallbacks, Integer goalsDone, Integer goalsTotal, Integer parseFailures) {
+    public record Stats(Integer turns, Integer hintUses, Integer revealTextCount, Integer viFallbacks,
+                        Integer goalsDone, Integer goalsTotal, Integer parseFailures) {
     }
 
     public record Event(String kind, Map<String, Object> payload) {
@@ -183,7 +184,8 @@ public class KaiwaService {
     }
 
     private static Stats normalize(Stats s) {
-        return new Stats(count(s.turns()), count(s.viFallbacks()), count(s.goalsDone()), count(s.goalsTotal()), count(s.parseFailures()));
+        return new Stats(count(s.turns()), count(s.hintUses()), count(s.revealTextCount()), count(s.viFallbacks()),
+                count(s.goalsDone()), count(s.goalsTotal()), count(s.parseFailures()));
     }
 
     private static int count(Integer n) {

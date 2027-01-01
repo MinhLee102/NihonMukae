@@ -16,8 +16,15 @@ const BASE_SCHEMA = {
       },
       required: ["original", "corrected", "type", "explanationVi"],
     },
+    hints: {
+      type: "ARRAY",
+      description: "Đúng 3 phần tử, gợi ý câu học viên có thể nói để đáp lại reply: ý cần nói (tiếng Việt), từ khoá (tiếng Nhật), câu mẫu (tiếng Nhật).",
+      items: { type: "STRING" },
+      minItems: 3,
+      maxItems: 3,
+    },
   },
-  required: ["reply", "correction"],
+  required: ["reply", "correction", "hints"],
 };
 
 /** Schema mỗi lượt AI, gửi trong responseSchema của Gemini. Chỉ kịch bản có nhiệm vụ mới có goalsDone. */
@@ -65,6 +72,11 @@ export function readCorrection(value: unknown): Correction | null | undefined {
   };
 }
 
+/** Thiếu bậc nào thì bỏ cả gợi ý: không đáng để gọi lại, chỉ là lượt đó không có nút Gợi ý. */
+function readHints(value: unknown): string[] {
+  return Array.isArray(value) && value.length === 3 && value.every(isText) ? value.map((h: string) => h.trim()) : [];
+}
+
 /**
  * Đọc một lượt AI theo schema. Trả null khi JSON hỏng, thiếu trường hoặc sai kiểu.
  * goalsDone sai thì chỉ bỏ qua, không đáng để gọi lại; chỉ nhận mã có trong goalIds.
@@ -75,13 +87,13 @@ export function parseTurn(text: string, goalIds: string[] = []): AiTurn | null {
   const correction = readCorrection(data.correction);
   if (correction === undefined) return null;
   const done: unknown[] = Array.isArray(data.goalsDone) ? data.goalsDone : [];
-  return { reply: data.reply.trim(), correction, goalsDone: goalIds.filter((id) => done.includes(id)), parseFailed: false };
+  return { reply: data.reply.trim(), correction, goalsDone: goalIds.filter((id) => done.includes(id)), hints: readHints(data.hints), parseFailed: false };
 }
 
 /** Phương án cuối khi thử lại vẫn sai schema: giữ câu trả lời nếu đọc được, không thì hiện nguyên văn. */
 export function fallbackTurn(text: string): AiTurn {
   const reply = readJson(text)?.reply;
-  return { reply: isText(reply) ? reply.trim() : text.trim(), correction: null, goalsDone: [], parseFailed: true };
+  return { reply: isText(reply) ? reply.trim() : text.trim(), correction: null, goalsDone: [], hints: [], parseFailed: true };
 }
 
 /** Câu không có chữ Nhật nào: học viên viết tiếng Việt vì chưa biết nói, nên phần sửa là gợi ý cách nói chứ không phải lỗi. */

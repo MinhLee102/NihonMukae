@@ -123,9 +123,9 @@ Nút "Gợi ý" có 3 bậc, bấm lần lượt:
 
 Gợi ý được sinh trong cùng lượt trả lời của AI (trường `hints` trong JSON), nên không tốn thêm lời gọi API.
 
-- [ ] Bấm Gợi ý hiện đúng bậc kế tiếp, không gọi thêm Gemini. Kiểm tra bằng tab Network.
-- [ ] Mỗi lượt dùng gợi ý sinh một sự kiện `struggle` kèm bậc cao nhất đã dùng. Gõ tiếng Việt cũng sinh sự kiện `struggle` loại `vi_fallback`.
-- [ ] Bậc gợi ý reset về 0 ở mỗi lượt mới.
+- [x] Bấm Gợi ý hiện đúng bậc kế tiếp, không gọi thêm Gemini. Kiểm tra bằng tab Network.
+- [x] Mỗi lượt dùng gợi ý sinh một sự kiện `struggle` kèm bậc cao nhất đã dùng. Gõ tiếng Việt cũng sinh sự kiện `struggle` loại `vi_fallback`.
+- [x] Bậc gợi ý reset về 0 ở mỗi lượt mới.
 
 ### K5. Nghe: TTS và chế độ nghe trước (Đợt B)
 
@@ -136,9 +136,9 @@ Gợi ý được sinh trong cùng lượt trả lời của AI (trường `hint
 - Nút phát lại trên mỗi tin nhắn của AI.
 
 * [ ] Tự đọc chạy trên Chrome và Edge. Trình duyệt không có giọng `ja-JP` thì hiện thông báo và ẩn nút, không lỗi.
-* [ ] Dừng đọc khi người học bắt đầu nói (STT bật), để STT không thu tiếng của chính TTS.
-* [ ] Chế độ nghe trước và phong cách nói được giữ qua các lần tải lại trang.
-* [ ] Không có request nào lên server hoặc dịch vụ TTS bên ngoài.
+* [x] Dừng đọc khi người học bắt đầu nói (STT bật), để STT không thu tiếng của chính TTS.
+* [x] Chế độ nghe trước và phong cách nói được giữ qua các lần tải lại trang.
+* [ ] Không có request nào lên server hoặc dịch vụ TTS bên ngoài. App không gọi gì. Riêng giọng "Natural" của Edge và giọng Google của Chrome thì chính trình duyệt gửi chữ đi để đọc, đã ghi rõ trong cài đặt và trang Quyền riêng tư.
 
 ### K6. Phản xạ (Đợt C)
 
@@ -169,17 +169,17 @@ Màn hình kết thúc liệt kê các lỗi và cụm từ mới, mỗi dòng c
 - Thẻ từ lỗi: mặt trước là tình huống tiếng Việt kèm câu sai, mặt sau là câu đúng kèm giải thích. Thẻ từ cụm từ: mặt trước là nghĩa tiếng Việt kèm ngữ cảnh, mặt sau là cụm tiếng Nhật.
 - Dùng loại thẻ `custom`, lưu nguồn trong `extra` (`{source: 'kaiwa', sessionId, errorType}`). Gửi bằng endpoint import sẵn có trong một request.
 
-* [ ] Thêm 5 thẻ chỉ tốn đúng 1 request (2 nếu phải tạo deck).
-* [ ] Thẻ mới xuất hiện trong deck và ôn được bằng SM-2 như thẻ thường.
-* [ ] Thêm lại cùng một lỗi của cùng phiên không tạo thẻ trùng.
+* [x] Thêm 5 thẻ chỉ tốn đúng 1 request (2 nếu phải tạo deck).
+* [x] Thẻ mới xuất hiện trong deck và ôn được bằng SM-2 như thẻ thường.
+* [x] Thêm lại cùng một lỗi của cùng phiên không tạo thẻ trùng.
 
 ### K9. Deep link và cài sẵn (Đợt B)
 
 `/kaiwa?scenario=<id>&level=<1-5>&targets=<id,id>&autostart=1`
 
-- [ ] Mở link thì đi thẳng vào phiên đúng kịch bản và đúng level. Nếu chưa đăng nhập, sau khi đăng nhập quay lại đúng link.
-- [ ] Tham số sai hoặc không tồn tại thì về màn hình chọn, kèm thông báo. `targets` tối đa 4 id.
-- [ ] Chưa có key Gemini trên thiết bị thì hiện màn nhập key trước, rồi tiếp tục vào phiên.
+- [x] Mở link thì đi thẳng vào phiên đúng kịch bản và đúng level. Nếu chưa đăng nhập, sau khi đăng nhập quay lại đúng link.
+- [x] Tham số sai hoặc không tồn tại thì về màn hình chọn, kèm thông báo. `targets` tối đa 4 id. `targets` mới chỉ được kiểm tra, dùng đến khi làm K2.
+- [x] Chưa có key Gemini trên thiết bị thì hiện màn nhập key trước, rồi tiếp tục vào phiên.
 
 ### K10. Cấu hình model và độ bền (Đợt A)
 
@@ -243,19 +243,19 @@ Lịch sử ôn tập của quá khứ không khôi phục được, nên mỗi 
 - Trang `/flashcard/review` dùng lại giao diện trang study.
 - Trang study đọc tham số `?mode=due&limit=`. Sau khi đăng nhập quay lại đúng URL ban đầu.
 
-* [ ] Mở `/flashcard/review?limit=20` thì ôn được tối đa 20 thẻ đến hạn từ nhiều deck. Chấm thẻ cập nhật lịch như ôn theo từng deck.
-* [ ] Số thẻ đến hạn trong `GET /flashcard/stats` khớp với số thẻ hàng đợi chung trả về khi không giới hạn.
-* [ ] Chưa đăng nhập mà mở deep link: đăng nhập xong vào đúng trang ôn.
+* [x] Mở `/flashcard/review?limit=20` thì ôn được tối đa 20 thẻ đến hạn từ nhiều deck. Chấm thẻ cập nhật lịch như ôn theo từng deck.
+* [x] Số thẻ đến hạn trong `GET /flashcard/stats` khớp với số thẻ hàng đợi chung trả về khi không giới hạn.
+* [x] Chưa đăng nhập mà mở deep link: đăng nhập xong vào đúng trang ôn.
 
 ### P4. Bộ thẻ có sẵn (Đợt B)
 
-- `content/decks/keigo.csv`: tối thiểu 60 mục. Gồm động từ đặc biệt (いらっしゃる, 伺う, 申す, 拝見する, 召し上がる, ご覧になる…) và mẫu (お〜になる, お〜する, 〜させていただく). Mỗi thẻ một chiều chuyển đổi, ví dụ thể thường → 尊敬語.
-- `content/decks/casual.csv`: tối thiểu 40 mục giải mã khẩu ngữ (〜ちゃう, 〜じゃん, っていうか, あいづち…), chỉ dạng chữ.
+- `frontend/public/decks/keigo.csv` (đặt trong frontend vì Vercel chỉ build thư mục đó): tối thiểu 60 mục. Gồm động từ đặc biệt (いらっしゃる, 伺う, 申す, 拝見する, 召し上がる, ご覧になる…) và mẫu (お〜になる, お〜する, 〜させていただく). Mỗi thẻ một chiều chuyển đổi, ví dụ thể thường → 尊敬語.
+- `frontend/public/decks/casual.csv`: tối thiểu 40 mục giải mã khẩu ngữ (〜ちゃう, 〜じゃん, っていうか, あいづち…), chỉ dạng chữ.
 - Trang deck có nút "Thêm bộ có sẵn": tạo deck và import qua endpoint import hiện có.
 
-* [ ] Hai file CSV import thành công, không có dòng lỗi. Test kiểm tra định dạng CSV và không có mục trùng.
+* [x] Hai file CSV import thành công, không có dòng lỗi. Test kiểm tra định dạng CSV và không có mục trùng.
 * [ ] Bạn đã duyệt nội dung cả hai bộ. Ghi ngày duyệt vào đầu file.
-* [ ] Bấm "Thêm bộ có sẵn" hai lần không tạo deck trùng.
+* [x] Bấm "Thêm bộ có sẵn" hai lần không tạo deck trùng.
 
 ### P5. Personal access token (Đợt C)
 

@@ -96,7 +96,7 @@ describe("dữ liệu gửi lên server", () => {
     expect(payload).toMatchObject({
       scenarioId: "mistake-apology",
       register: "keigo",
-      stats: { turns: 3, viFallbacks: 1, goalsDone: 2, goalsTotal: 3, parseFailures: 1 },
+      stats: { turns: 3, hintUses: 0, revealTextCount: 0, viFallbacks: 1, goalsDone: 2, goalsTotal: 3, parseFailures: 1 },
     });
     expect(payload.events).toEqual([
       { kind: "goal_done", payload: { turn: 1, goalId: "g1" } },

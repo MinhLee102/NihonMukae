@@ -15,6 +15,9 @@ Trình duyệt gọi thẳng Gemini bằng key của người dùng. Server ch�
 | `frontend/src/lib/kaiwa/session.ts` | Kiểu một buổi, dữ liệu gửi server, sự kiện, ghép lịch sử, xuất file |
 | `frontend/src/lib/kaiwa/store.ts` | Đọc ghi IndexedDB, khoá buổi đang mở ở tab khác |
 | `frontend/src/lib/kaiwa/summary.ts` | Schema tóm tắt, bản dự phòng, bản chữ cho server |
+| `frontend/src/lib/kaiwa/voice.ts` | Cài đặt nghe, chọn giọng, tách câu để đọc |
+| `frontend/src/lib/kaiwa/cards.ts` | Đổi lỗi và cụm từ thành thẻ flashcard |
+| `frontend/src/lib/kaiwa/deepLink.ts` | Đọc tham số của link `/kaiwa?...` |
 | `frontend/src/lib/kaiwa/finish.ts` | Kết thúc buổi và gửi lại khi trước đó gửi lỗi |
 | `backend/.../kaiwa/KaiwaService.java` | Lưu tóm tắt, sự kiện, giới hạn 200 buổi |
 | `frontend/src/lib/kaiwa/gemini.ts` | Gọi API, key, thông báo lỗi |
@@ -67,7 +70,7 @@ trang Quyền riêng tư.
 
 ## Schema mỗi lượt
 
-`{ reply, correction, goalsDone }`, với `correction` là `null` hoặc `{ original, corrected, type, explanationVi }`.
+`{ reply, correction, hints, goalsDone }`, với `correction` là `null` hoặc `{ original, corrected, type, explanationVi }`.
 `type` là `grammar`, `vocab`, `register` (mức lịch sự) hoặc `naturalness`.
 
 - JSON sai cấu trúc: gọi lại một lần. Vẫn sai thì hiện nguyên văn và đánh dấu `parseFailed`.
@@ -76,4 +79,39 @@ trang Quyền riêng tư.
 
 - `goalsDone` chỉ có khi chạy kịch bản. App chỉ nhận mã có trong kịch bản, chỉ tính ở lượt người học vừa nói tiếng Nhật, và đã tích thì không mất.
 
-Các trường `hints`, `targetsUsed` trong spec được thêm cùng chức năng dùng đến chúng (K4, K2).
+- `hints` là 3 bậc gợi ý cho câu đáp lại: ý bằng tiếng Việt, từ khoá, câu mẫu. Thiếu bậc thì lượt đó không có nút Gợi ý, không
+  gọi lại. Bậc đã mở (`hintLevel`) lưu ở tin của AI và tính cho lượt nói ngay sau đó.
+
+Trường `targetsUsed` trong spec được thêm cùng K2.
+
+## Nghe và cách nói
+
+Cài đặt nằm trong `localStorage` (`kaiwa.voice`): tự đọc, tốc độ, giọng, nghe trước, cách nói.
+
+- Trình duyệt tự đọc bằng `speechSynthesis`. Thứ tự giọng: có chữ Natural hoặc Neural, giọng trên máy, giọng cần mạng. Với giọng
+  cần mạng, trình duyệt gửi chữ của câu đó tới Google hoặc Microsoft.
+- Danh sách giọng tải chậm sau khi mở trang. Sau 2 giây vẫn không có giọng Nhật thì hiện thông báo, ẩn nút nghe và không ẩn chữ.
+- Mở link có `autostart` mà chưa bấm gì trên trang thì trình duyệt có thể chặn tự đọc câu đầu. Nút Nghe vẫn dùng được.
+- Nghe trước: tin của AI có `listen: "hidden"`, bấm Hiện chữ thì thành `"revealed"`. Số lần bấm hiện ở màn hình tóm tắt, và chỉ
+  gửi lên server cùng số liệu của `ADMIN` đã bật đồng ý.
+- Cách nói "Tự nhiên" chỉ đổi prompt của kịch bản `casual`.
+
+## Thêm vào flashcard
+
+Thẻ gửi qua endpoint nhập CSV, mỗi dòng kèm `kaiwa: { sessionId, errorType }`. Server lưu `extra` gồm `source`, `sessionId`,
+`errorType`, `ja` (dòng đầu mặt sau) và bỏ qua thẻ đã có cùng `sessionId`, `errorType`, `ja` ở bất kỳ bộ nào của người dùng.
+
+## Link mở thẳng
+
+`/kaiwa?scenario=<id>&level=<1-5>&targets=<id,id>&autostart=1`
+
+- Không có `autostart` thì chỉ chọn sẵn kịch bản và trình độ.
+- Chưa đăng nhập, chưa đồng ý hoặc chưa có key thì làm xong bước đó sẽ vào tiếp. Vào buổi rồi thì tham số bị xoá khỏi địa chỉ.
+- `targets` tối đa 4, hiện chỉ kiểm tra, chờ K2.
+
+Link ôn thẻ: `/flashcard/review?limit=20` (mọi bộ) và `/flashcard/<id>/study?mode=due&limit=20`.
+
+## Bộ thẻ có sẵn
+
+`frontend/public/decks/*.csv`, khai báo trong `frontend/src/lib/readyDecks.ts`. Dòng đầu là `#reviewed: chưa duyệt`, duyệt xong thì
+đổi thành ngày dạng `2027-01-31`. Sửa xong chạy `npm test`.

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Loader2, Sparkles } from "lucide-react";
 import { RequireAuth } from "@/components/flashcard/RequireAuth";
 import { ApiKeyPanel } from "@/components/kaiwa/ApiKeyPanel";
@@ -12,12 +13,15 @@ import { HistoryList } from "@/components/kaiwa/HistoryList";
 import { SessionResult } from "@/components/kaiwa/SessionResult";
 import { UnfinishedSessions } from "@/components/kaiwa/UnfinishedSessions";
 import { ScenarioPicker } from "@/components/kaiwa/ScenarioPicker";
+import { VoiceCard } from "@/components/kaiwa/VoicePanel";
 import { getConsent, withdrawConsent, type ConsentStatus } from "@/lib/api/consent";
 import { getApiErrorMessage } from "@/lib/api/flashcard";
 import { deleteKaiwaSession, listKaiwaSessions, type KaiwaSessionDto } from "@/lib/api/kaiwa";
+import { loadCustomScenarios } from "@/lib/kaiwa/customScenarios";
+import { parseLink } from "@/lib/kaiwa/deepLink";
 import { finishSession, flushPending, type FinishResult } from "@/lib/kaiwa/finish";
 import { GeminiError, clearApiKey, suggestTopics } from "@/lib/kaiwa/gemini";
-import { GROUP_LABEL, type Scenario, type ScenarioGroup } from "@/lib/kaiwa/scenarios";
+import { GROUP_LABEL, SCENARIOS, type Scenario, type ScenarioGroup } from "@/lib/kaiwa/scenarios";
 import { mergeHistory, type HistoryItem, type StoredSession } from "@/lib/kaiwa/session";
 import { listStored, openSessionIds, putStored, removeStored } from "@/lib/kaiwa/store";
 import type { Talk } from "@/lib/kaiwa/types";
@@ -32,14 +36,20 @@ function KaiwaHome() {
   const owner = useAuthStore((s) => s.user?.id ?? "");
   const isAdmin = useAuthStore((s) => s.user?.role === "ADMIN");
   const [apiKey, setApiKey] = useState("");
-  const [level, setLevel] = useState(4);
+  // Chỉ đọc link lúc mở trang
+  const params = useSearchParams();
+  const [parsed] = useState(() => parseLink(new URLSearchParams(params.toString()), [...SCENARIOS, ...loadCustomScenarios()]));
+  const link = parsed && "scenario" in parsed ? parsed : null;
+  const linkError = parsed && "error" in parsed ? parsed.error : null;
+  const [autostart, setAutostart] = useState(link?.autostart ?? false);
+  const [level, setLevel] = useState(link?.level ?? 4);
   const [topic, setTopic] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chat, setChat] = useState<{ talk: Talk; resume?: StoredSession } | null>(null);
-  const [tab, setTab] = useState<Tab>("business");
-  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [tab, setTab] = useState<Tab>(link?.scenario.group ?? "business");
+  const [scenario, setScenario] = useState<Scenario | null>(link?.scenario ?? null);
   const [history, setHistory] = useState<KaiwaSessionDto[] | null>(null);
   const [stored, setStored] = useState<StoredSession[]>([]);
   const [summarizing, setSummarizing] = useState<string | null>(null);
@@ -76,6 +86,15 @@ function KaiwaHome() {
       .then(setConsent)
       .catch((err) => setConsentError(getApiErrorMessage(err, "Không kiểm tra được trạng thái đồng ý.")));
   }, []);
+
+  // Link có autostart: vào thẳng buổi khi đã đồng ý và có key. Chưa có thì chờ người dùng nhập xong.
+  useEffect(() => {
+    if (!autostart || !link || !accepted || !apiKey) return;
+    setAutostart(false);
+    // Bỏ tham số khỏi địa chỉ, để tải lại trang không mở thêm một buổi mới
+    window.history.replaceState(null, "", "/kaiwa");
+    setChat({ talk: { level, topic: link.scenario.titleVi, scenario: link.scenario } });
+  }, [autostart, link, accepted, apiKey, level]);
 
   const detailed = eventsConsent?.accepted ?? false;
   const items = useMemo(() => mergeHistory(history ?? [], stored), [history, stored]);
@@ -188,6 +207,13 @@ function KaiwaHome() {
           onSkip={skip}
         />
 
+        {linkError && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-800">{linkError}</p>}
+        {autostart && link && !apiKey && (
+          <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm leading-5 text-sky-900">
+            Nhập key Gemini để vào thẳng kịch bản &ldquo;{link.scenario.titleVi}&rdquo; (N{level}).
+          </p>
+        )}
+
         <ApiKeyPanel onChange={setApiKey} />
 
         <div className="rounded-2xl border border-black/5 bg-white p-5">
@@ -270,6 +296,9 @@ function KaiwaHome() {
             </>
           )}
 
+          <p className="mb-3 mt-6 text-xs font-semibold text-neutral-900">3. Nghe và cách nói</p>
+          <VoiceCard />
+
           {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
 
           <button
@@ -305,7 +334,9 @@ function KaiwaHome() {
 export default function KaiwaPage() {
   return (
     <RequireAuth message="Bạn cần đăng nhập để dùng Kaiwa.">
-      <KaiwaHome />
+      <Suspense>
+        <KaiwaHome />
+      </Suspense>
     </RequireAuth>
   );
 }

@@ -1,5 +1,6 @@
 import type { Register, Scenario } from "@/lib/kaiwa/scenarios";
 import type { ChatMessage, Talk } from "@/lib/kaiwa/types";
+import type { SpeakingStyle } from "@/lib/kaiwa/voice";
 
 const LEVEL_HINT: Record<number, string> = {
   5: "N5: dùng từ vựng và ngữ pháp rất cơ bản, câu ngắn, thể です/ます, ít kanji.",
@@ -34,11 +35,25 @@ const CORRECTION_RULES = [
   "- explanationVi viết bằng tiếng Việt, nhẹ nhàng, tối đa 200 ký tự.",
 ];
 
+const HINT_RULES = [
+  "Gợi ý (hints): đúng 3 phần tử, giúp học viên tự nói được câu đáp lại reply của bạn, theo đúng vai và mức lịch sự của họ:",
+  "- Phần tử 1: nên nói ý gì, một câu tiếng Việt, không có tiếng Nhật.",
+  "- Phần tử 2: 2 đến 3 từ hoặc cụm từ khoá tiếng Nhật kèm nghĩa tiếng Việt trong ngoặc, cách nhau bằng dấu 、.",
+  "- Phần tử 3: một câu mẫu tiếng Nhật đầy đủ, vừa trình độ.",
+];
+
+const STYLE_HINT: Record<SpeakingStyle, string> = {
+  textbook: "Cách nói của bạn: như giáo trình. Nói đủ câu, rõ ràng, không rút gọn âm, hạn chế từ đệm.",
+  natural:
+    "Cách nói của bạn: tự nhiên như người Nhật nói với bạn bè. Dùng dạng rút gọn (〜ちゃう, 〜じゃん, 〜てる, 〜とく), lược chủ ngữ và trợ từ, có từ đệm (なんか, えっと, ていうか). Học viên nói kiểu đó cũng không phải lỗi.",
+};
+
 const VIETNAMESE_RULE =
   "- Nếu học viên viết tiếng Việt vì chưa biết nói: original là câu tiếng Việt đó, corrected là cách nói bằng tiếng Nhật, type là vocab, và trong reply";
 
-export function chatSystem(talk: Talk): string {
-  return (talk.scenario ? scenarioSystem(talk.level, talk.scenario) : topicSystem(talk.level, talk.topic)).join("\n");
+/** `style` chỉ có tác dụng ở kịch bản mức thân mật. */
+export function chatSystem(talk: Talk, style: SpeakingStyle = "textbook"): string {
+  return (talk.scenario ? scenarioSystem(talk.level, talk.scenario, style) : topicSystem(talk.level, talk.topic)).join("\n");
 }
 
 function topicSystem(level: number, topic: string): string[] {
@@ -53,10 +68,12 @@ function topicSystem(level: number, topic: string): string[] {
     "",
     ...CORRECTION_RULES,
     `${VIETNAMESE_RULE} mời họ nói thử.`,
+    "",
+    ...HINT_RULES,
   ];
 }
 
-function scenarioSystem(level: number, s: Scenario): string[] {
+function scenarioSystem(level: number, s: Scenario, style: SpeakingStyle): string[] {
   return [
     "Bạn đóng vai trong một buổi luyện hội thoại tiếng Nhật với một người Việt đang học tiếng Nhật.",
     `Bối cảnh: ${s.setting}`,
@@ -64,6 +81,7 @@ function scenarioSystem(level: number, s: Scenario): string[] {
     `Vai của học viên: ${s.userRole}`,
     `Trình độ của học viên: ${LEVEL_HINT[level] ?? LEVEL_HINT[3]} Dùng từ dễ hiểu ở trình độ này, nhưng vẫn nói đúng kiểu của vai bạn đóng.`,
     `Mức lịch sự học viên cần dùng: ${REGISTER_HINT[s.register]} Bạn thì nói theo đúng quan hệ giữa hai vai.`,
+    ...(s.register === "casual" ? [STYLE_HINT[style]] : []),
     "",
     "Trả lời (reply):",
     "- Luôn giữ vai, nói như người thật trong tình huống này. Không giảng giải, không khen chấm như giáo viên.",
@@ -77,6 +95,8 @@ function scenarioSystem(level: number, s: Scenario): string[] {
     "",
     ...CORRECTION_RULES,
     `${VIETNAMESE_RULE} vẫn giữ vai, tỏ ra nghe chưa rõ để họ nói lại bằng tiếng Nhật.`,
+    "",
+    ...HINT_RULES,
   ];
 }
 
